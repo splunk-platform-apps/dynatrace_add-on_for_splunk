@@ -2,9 +2,10 @@
     "meta": {
         "name": "Splunk_TA_Dynatrace",
         "displayName": "Dynatrace Add-on for Splunk",
-        "version": "2.1.7+60dc5ea",
+        "version": "2.1.9",
         "restRoot": "Splunk_TA_Dynatrace",
-        "schemaVersion": "0.0.10"
+        "schemaVersion": "0.0.10",
+        "supportedPythonVersion": ["3.9", "3.13"]
     },
     "pages": {
         "configuration": {
@@ -985,19 +986,175 @@
                             }
                         },
                         {
-                            "field": "dynatrace_entity_selectors_v2",
+                            "field": "dynatrace_entity_selectors_v2_textarea",
                             "label": "Dynatrace Entities",
                             "help": "Select one or more Dynatrace entity types. Choose a Dynatrace Account first to load the available options. This field is used only for Entities and Entity Details endpoints.",
                             "required": false,
                             "type": "multipleSelect",
                             "options": {
                                 "display": true,
-                                "delimiter": "~",
+                                "delimiter": ",",
                                 "dependencies": [
                                     "dynatrace_account"
                                 ],
                                 "endpointUrl": "Splunk_TA_Dynatrace/DynatraceEntities"
                             }
+                        },
+                        {
+                            "field": "dynatrace_entity_mode",
+                            "label": "Entity Details retrieval mode",
+                            "help": "Entity Details only. Installation preserves the configured mode; legacy serial is the default when unset. Parallel and bulk modes require explicit opt-in and environment validation; see README.entity-details.md.",
+                            "type": "singleSelect",
+                            "defaultValue": "legacy_serial",
+                            "required": false,
+                            "options": {
+                                "autoCompleteFields": [
+                                    {
+                                        "value": "legacy_serial",
+                                        "label": "Legacy serial (default)"
+                                    },
+                                    {
+                                        "value": "parallel_single",
+                                        "label": "Bounded parallel single-entity reads"
+                                    },
+                                    {
+                                        "value": "bulk_ids",
+                                        "label": "ID batches (experimental customer evaluation)"
+                                    }
+                                ]
+                            },
+                            "validators": [
+                                {
+                                    "type": "regex",
+                                    "pattern": "^(legacy_serial|parallel_single|bulk_ids)$",
+                                    "errorMsg": "Choose a supported retrieval mode."
+                                }
+                            ]
+                        },
+                        {
+                            "field": "dynatrace_entity_workers",
+                            "label": "Maximum concurrent requests",
+                            "help": "Entity Details opt-in modes only. This is a per-input limit, not a tenant-wide capacity recommendation.",
+                            "type": "text",
+                            "defaultValue": "2",
+                            "required": false,
+                            "validators": [
+                                {
+                                    "type": "regex",
+                                    "pattern": "^[0-9]+$",
+                                    "errorMsg": "Enter a positive whole number."
+                                },
+                                {
+                                    "type": "number",
+                                    "range": [
+                                        1,
+                                        16
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "field": "dynatrace_entity_batch_size",
+                            "label": "Maximum IDs per batch",
+                            "help": "Entity Details opt-in modes only. This is a per-input limit, not a tenant-wide capacity recommendation.",
+                            "type": "text",
+                            "defaultValue": "50",
+                            "required": false,
+                            "validators": [
+                                {
+                                    "type": "regex",
+                                    "pattern": "^[0-9]+$",
+                                    "errorMsg": "Enter a positive whole number."
+                                },
+                                {
+                                    "type": "number",
+                                    "range": [
+                                        1,
+                                        50
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "field": "dynatrace_entity_page_size",
+                            "label": "Entity list page size",
+                            "help": "Entity Details opt-in modes only. This is a per-input limit, not a tenant-wide capacity recommendation.",
+                            "type": "text",
+                            "defaultValue": "50",
+                            "required": false,
+                            "validators": [
+                                {
+                                    "type": "regex",
+                                    "pattern": "^[0-9]+$",
+                                    "errorMsg": "Enter a positive whole number."
+                                },
+                                {
+                                    "type": "number",
+                                    "range": [
+                                        1,
+                                        50
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "field": "dynatrace_entity_requests_per_second",
+                            "label": "Maximum requests per second",
+                            "help": "Entity Details opt-in modes only. This is a per-input limit, not a tenant-wide capacity recommendation.",
+                            "type": "text",
+                            "defaultValue": "20",
+                            "required": false,
+                            "validators": [
+                                {
+                                    "type": "regex",
+                                    "pattern": "^[0-9]+$",
+                                    "errorMsg": "Enter a positive whole number."
+                                },
+                                {
+                                    "type": "number",
+                                    "range": [
+                                        1,
+                                        500
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "field": "dynatrace_entity_diagnostics",
+                            "label": "Entity Details aggregate diagnostics",
+                            "help": "Off by default in all retrieval modes. Temporarily enable aggregate stage timings and resource measurements for this input without global DEBUG or raw payload logging. Disable again after troubleshooting. See README.entity-details-logging.md.",
+                            "type": "singleSelect",
+                            "defaultValue": "false",
+                            "required": false,
+                            "options": {
+                                "autoCompleteFields": [
+                                    {"value": "false", "label": "Off (production default)"},
+                                    {"value": "true", "label": "On (aggregate diagnostics)"}
+                                ]
+                            },
+                            "validators": [
+                                {"type": "regex", "pattern": "^(true|false)$", "errorMsg": "Choose true or false."}
+                            ]
+                        },
+                        {
+                            "field": "dynatrace_entity_bulk_types",
+                            "label": "Experimental bulk entity type allowlist",
+                            "help": "Explicitly opt these types into projected bulk reads for QA evaluation. Allowlisting does not certify payload compatibility. Empty means single-entity reads for every type. Other selected types remain collected through singles. No automatic probes.",
+                            "type": "text",
+                            "required": false,
+                            "defaultValue": "",
+                            "validators": [
+                                {
+                                    "type": "string",
+                                    "minLength": 0,
+                                    "maxLength": 4096
+                                },
+                                {
+                                    "type": "regex",
+                                    "pattern": "^\\s*([A-Za-z][A-Za-z0-9_.:-]{0,127}\\s*(,\\s*[A-Za-z][A-Za-z0-9_.:-]{0,127}\\s*)*)?$",
+                                    "errorMsg": "Enter comma-separated entity types for bulk evaluation."
+                                }
+                            ]
                         }
                     ]
                 },

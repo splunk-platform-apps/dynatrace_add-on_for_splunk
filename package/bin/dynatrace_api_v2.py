@@ -27,13 +27,100 @@ from solnlib.modular_input import checkpointer
 from splunktaucclib.modinput_wrapper import base_modinput as base_mi
 import requests
 import util
+from dynatrace_entity_selectors import (
+    ENTITY_SELECTOR_FIELD,
+    get_selected_entity_types,
+)
 from util import Endpoint
+from dynatrace_entity_plan import CONFIG_DEFAULTS, PREFIX, CollectionError, policy_from_values
+from dynatrace_entity_transport import HttpTransport, snapshot_transport
+from dynatrace_entity_collector import EntityCollector
+from dynatrace_entity_telemetry import EntityDetailsTelemetry, parse_schedule_seconds
 from pathlib import Path
 from dynatrace_types_37 import *
 
 
 
 # encoding = utf-8
+
+
+def optional_input(helper, name):
+    try:
+        return helper.get_arg(name)
+    except (AttributeError, KeyError):
+        return None
+
+
+def write_entity_records(helper, ew, records, index, on_written, on_stage=None,
+                         diagnostics=False):
+    for record in records:
+        if on_stage:
+            on_stage("serialize", record.get("type"))
+        started = time.perf_counter() if diagnostics else 0.0
+        serialized = json.dumps(record, sort_keys=True)
+        serialized_at = time.perf_counter() if diagnostics else 0.0
+        if on_stage:
+            on_stage("event_create", record.get("type"))
+        event = helper.new_event(
+            data=serialized, time=None, host=None, index=index, source=None,
+            sourcetype="dynatrace:entity_details", done=True, unbroken=True,
+        )
+        created_at = time.perf_counter() if diagnostics else 0.0
+        if on_stage:
+            on_stage("event_write", record.get("type"))
+        ew.write_event(event)
+        written_at = time.perf_counter() if diagnostics else 0.0
+        on_written(record.get("type"), len(serialized.encode("utf-8")),
+                   (serialized_at - started) * 1000,
+                   (created_at - serialized_at) * 1000,
+                   (written_at - created_at) * 1000)
+
+
+def collect_entity_details(helper, ew, tenant, token, time_start, entity_types,
+                           verify, index, lookback_minutes):
+    policy = policy_from_values({
+        PREFIX + name: optional_input(helper, PREFIX + name)
+        for name, _ in CONFIG_DEFAULTS
+    })
+    schedule = parse_schedule_seconds(optional_input(helper, "interval"))
+    if policy.mode == "legacy_serial":
+        telemetry = EntityDetailsTelemetry(
+            helper, helper.correlation_id, entity_types, schedule, lookback_minutes,
+            diagnostics=policy.diagnostics,
+        )
+        telemetry.start()
+        try:
+            records = util.execute_session(
+                (Endpoint.ENTITIES, Endpoint.ENTITY), tenant, token, {"time": time_start},
+                extra_params=entity_types, verify=verify, opt_helper=helper,
+                entity_telemetry=telemetry,
+            )
+            write_entity_records(helper, ew, records, index, telemetry.record_event,
+                                 telemetry.enter_stage, policy.diagnostics)
+        except Exception:
+            telemetry.record_processing_error("event_write", None, CollectionError("collection_failure"))
+            raise CollectionError("collection_failure") from None
+        finally:
+            telemetry.finish()
+        return
+    # Helpers/configuration/certificate resolution never run on worker threads.
+    proxy = helper._get_proxy_uri()
+    config = snapshot_transport(tenant, token, verify,
+                                {"http": proxy, "https": proxy} if proxy else {},
+                                version_header=util.prepare_dynatrace_headers(token)["version"])
+    transport = HttpTransport(config, policy)
+    with EntityCollector(transport, policy, entity_types, time_start, helper,
+                         helper.correlation_id, schedule) as collector:
+        try:
+            write_entity_records(
+                helper, ew, collector.records(), index, collector.telemetry.written,
+                collector.telemetry.enter_stage, policy.diagnostics
+            )
+        except CollectionError:
+            raise
+        except Exception:
+            helper.log_error("event=dynatrace_entity_details_failure code=writer_failure")
+            raise CollectionError("writer_failure") from None
 
 
 class ModInputdynatrace_api_v2(base_mi.BaseModInput):
@@ -76,18 +163,26 @@ class ModInputdynatrace_api_v2(base_mi.BaseModInput):
                                          required_on_create=True,
                                          required_on_edit=False))
 
-        scheme.add_argument(smi.Argument("dynatrace_entity_selectors_v2", title="Dynatrace Entities",
+        scheme.add_argument(smi.Argument(ENTITY_SELECTOR_FIELD, title="Dynatrace Entities",
                                          description="Select one or more Dynatrace entity types.",
                                          required_on_create=False,
                                          required_on_edit=False))
 
+        for name, _ in CONFIG_DEFAULTS:
+            scheme.add_argument(smi.Argument(
+                PREFIX + name, title="Entity Details " + name,
+                description="Opt-in Entity Details scaling; legacy_serial is the default.",
+                required_on_create=False, required_on_edit=False,
+            ))
         return scheme
 
     def get_app_name(self):
         return "Splunk_TA_Dynatrace"
 
     def validate_input(helper, definition):
-        pass
+        values = definition.parameters
+        if values.get("dynatrace_apiv2_endpoint", "").replace(" ", "") == "ENTITIES,ENTITY":
+            policy_from_values(values)
 
     def collect_events(helper, ew):
         dynatrace_account_input = helper.get_arg("dynatrace_account")
@@ -108,21 +203,7 @@ class ModInputdynatrace_api_v2(base_mi.BaseModInput):
         index = helper.get_arg("index")
 
         time_start = util.get_from_time(opt_dynatrace_collection_interval_minutes)
-        selected_entity_types = helper.get_arg("dynatrace_entity_selectors_v2")
-        if isinstance(selected_entity_types, str):
-            selected_entity_types = [
-                entity_type.strip()
-                for entity_type in selected_entity_types.split("~")
-                if entity_type.strip()
-            ]
-        elif isinstance(selected_entity_types, (list, tuple, set)):
-            selected_entity_types = [
-                str(entity_type).strip()
-                for entity_type in selected_entity_types
-                if str(entity_type).strip()
-            ]
-        else:
-            selected_entity_types = []
+        selected_entity_types = get_selected_entity_types(helper)
 
         is_entity_endpoint = endpoint in (
             Endpoint.ENTITIES,
@@ -150,6 +231,13 @@ class ModInputdynatrace_api_v2(base_mi.BaseModInput):
         helper.log_debug('sourcetype: {}'.format(sourcetype))
 
         params = {'time': time_start}
+        if endpoint == (Endpoint.ENTITIES, Endpoint.ENTITY):
+            return collect_entity_details(
+                helper, ew, opt_dynatrace_tenant, opt_dynatrace_api_token, time_start,
+                extra_params or list(Endpoint.ENTITIES.extra_params),
+                opt_ssl_certificate_verification, index,
+                int(opt_dynatrace_collection_interval_minutes),
+            )
         helper.log_info(f"correlation_id: {helper.correlation_id}, executing session for endpoint: {endpoint}")
         dynatrace_data = util.execute_session(
             endpoint,

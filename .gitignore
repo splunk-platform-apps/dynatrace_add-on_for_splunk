@@ -34,6 +34,7 @@ __pycache__/
 venv/
 .venv/
 build/
+.build/
 test-reports
 #Splunk Files
 
@@ -76,3 +77,4 @@ tests/test_util.py
 tests/local/inputs.conf
 tests/local/passwords.conf
 .vagrant
+local_artifacts/

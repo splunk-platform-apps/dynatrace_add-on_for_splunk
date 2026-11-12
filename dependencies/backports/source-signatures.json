@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "trust_anchor": "Official Launchpad HTTPS publication and registered signer fingerprint; not a personal GPG keyring or an offline web-of-trust assertion.",
+  "signer": "https://api.launchpad.net/1.0/~bruce-cable",
+  "fingerprint": "91DF7C99D15C9D074FEEF424B86AEDCE8B7BA4E7",
+  "key_url": "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x91DF7C99D15C9D074FEEF424B86AEDCE8B7BA4E7",
+  "key_sha256": "103663909dc2f085446b51e2eccd14132b181cc84824f558660b56a0097063b5",
+  "sources": [
+    {
+      "name": "requests",
+      "version": "2.32.5+dfsg-1ubuntu1.1",
+      "publication": "https://api.launchpad.net/1.0/ubuntu/+archive/primary/+sourcepub/18802093",
+      "dsc_url": "https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/requests/2.32.5+dfsg-1ubuntu1.1/requests_2.32.5+dfsg-1ubuntu1.1.dsc",
+      "dsc_sha256": "dd6859b57f5e4a17ac1303a0c1ad0cd7f9ade1d003637395b7b5d6a403af2e66",
+      "patch_filename": "requests_2.32.5+dfsg-1ubuntu1.1.debian.tar.xz",
+      "patch_sha256": "ea9dcdcabb9260a4f2574fa46e6d6297bffceb7f1b03d0e96b1d70635184a2bb",
+      "patch_bytes": 14808
+    },
+    {
+      "name": "python-urllib3",
+      "version": "2.6.3-1ubuntu1.2",
+      "publication": "https://api.launchpad.net/1.0/ubuntu/+archive/primary/+sourcepub/18890868",
+      "dsc_url": "https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/python-urllib3/2.6.3-1ubuntu1.2/python-urllib3_2.6.3-1ubuntu1.2.dsc",
+      "dsc_sha256": "dfea811da468c2d2bca58e0e9e4572b22a5436f1d6dcc7fae3834dcfa0076ef1",
+      "patch_filename": "python-urllib3_2.6.3-1ubuntu1.2.debian.tar.xz",
+      "patch_sha256": "5bbcc1aa9d8522fc0b537356c0d1c7e31f42436b11f429c2e6fdae17742d7ab3",
+      "patch_bytes": 49840
+    }
+  ]
+}

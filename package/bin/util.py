@@ -15,12 +15,24 @@ from urllib.parse import quote_plus
 from requests import Response, Request, PreparedRequest, Session
 import re
 import string
+import time
 from dynatrace_types_37 import *
 
 # from dynatrace_types import *
 import json
 import certifi
 from string import Formatter
+from dynatrace_entity_request import (
+    entity_type_from_selector,
+    request_kind_from_endpoint_name,
+)
+from dynatrace_entity_telemetry import (
+    EntityDetailsTelemetry,
+    REQUEST_DESCRIPTOR,
+    REQUEST_DETAIL,
+    normalize_entity_type,
+    safe_api_error_message,
+)
 
 # urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
@@ -545,6 +557,7 @@ def execute_session(
     proxy_uri=None,
     verify=None,
     opt_helper=None,
+    entity_telemetry: Optional[EntityDetailsTelemetry] = None,
 ):
     params = Params(params)
 
@@ -568,6 +581,7 @@ def execute_session(
             opt_helper,
             proxy_uri=proxy_uri,
             verify=verify,
+            entity_telemetry=entity_telemetry,
         ):
             counter["session_loop_count"] += 1
             if not detail_endpoints:
@@ -583,8 +597,10 @@ def execute_session(
                     opt_helper=opt_helper,
                     proxy_uri=proxy_uri,
                     verify=verify,
+                    entity_telemetry=entity_telemetry,
                 )
-        log_counters(opt_helper, counter)
+        if entity_telemetry is None:
+            log_counters(opt_helper, counter)
 
 
 def parse_endpoints(endpoints):
@@ -627,8 +643,12 @@ def process_detail_endpoints(
     opt_helper=None,
     proxy_uri=None,
     verify=None,
+    entity_telemetry: Optional[EntityDetailsTelemetry] = None,
 ):
     if result:
+        page_entity_type = (
+            result[0].get("type") if isinstance(result[0], dict) else None
+        )
         entity_properties, url_entity_property_params_string = (
             get_entity_properties_if_needed(
                 detail_endpoints,
@@ -639,12 +659,26 @@ def process_detail_endpoints(
                 opt_helper=opt_helper,
                 proxy_uri=proxy_uri,
                 verify=verify,
+                entity_telemetry=entity_telemetry,
+                entity_type=page_entity_type,
             )
         )
         for record in result:
             counter["detail_count"] += 1
             counter["detail_size"] += len(json.dumps(record))
-            id = record[detail_endpoints[0].selector]
+            record_entity_type = (
+                record.get("type") if isinstance(record, dict) else page_entity_type
+            )
+            if entity_telemetry is not None:
+                entity_telemetry.record_detail_attempt(record_entity_type)
+            try:
+                id = record[detail_endpoints[0].selector]
+            except Exception as error:
+                if entity_telemetry is not None:
+                    entity_telemetry.record_processing_error(
+                        REQUEST_DETAIL, record_entity_type, error
+                    )
+                raise
             params = Params(
                 {"time": get_from_time(), detail_endpoints[0].url_path_param: id}
             )
@@ -659,6 +693,8 @@ def process_detail_endpoints(
                 opt_helper,
                 proxy_uri=proxy_uri,
                 verify=verify,
+                entity_telemetry=entity_telemetry,
+                entity_type=record_entity_type,
             ):
                 yield details
 
@@ -672,6 +708,8 @@ def get_entity_properties_if_needed(
     opt_helper=None,
     proxy_uri=None,
     verify=None,
+    entity_telemetry: Optional[EntityDetailsTelemetry] = None,
+    entity_type=None,
 ):
     entity_properties = []
     url_entity_property_params_string = None
@@ -682,15 +720,24 @@ def get_entity_properties_if_needed(
             {"entityType": result[0].get("type")},
             extra_params,
         )
-        for details in get_dynatrace_data(
-            session,
-            prepared_params_list,
-            opt_helper,
-            proxy_uri=proxy_uri,
-            verify=verify,
-        ):
-            entity_properties.append(details["properties"])
-        flattened_properties = entity_properties[0]
+        try:
+            for details in get_dynatrace_data(
+                session,
+                prepared_params_list,
+                opt_helper,
+                proxy_uri=proxy_uri,
+                verify=verify,
+                entity_telemetry=entity_telemetry,
+                entity_type=entity_type,
+            ):
+                entity_properties.append(details["properties"])
+            flattened_properties = entity_properties[0]
+        except Exception as error:
+            if entity_telemetry is not None:
+                entity_telemetry.record_processing_error(
+                    REQUEST_DESCRIPTOR, entity_type, error
+                )
+            raise
         url_entity_property_params = [
             f'+properties.{prop["id"]}' for prop in flattened_properties
         ]
@@ -738,8 +785,17 @@ def get_dynatrace_data(
     opt_helper=None,
     proxy_uri=None,
     verify=None,
+    entity_telemetry: Optional[EntityDetailsTelemetry] = None,
+    entity_type=None,
 ):
     for url, params, endpoint in prepared_params_list:
+
+        request_entity_type = entity_type
+        if endpoint == Endpoint.ENTITIES:
+            request_entity_type = (
+                entity_type_from_selector(params.get("entitySelector"))
+                or request_entity_type
+            )
 
         prepared_request = prepare_dynatrace_request(session, url, params)
         effective_proxy_uri = proxy_uri
@@ -761,54 +817,90 @@ def get_dynatrace_data(
             effective_verify,
             None,
         )
-        # print('prepared_request: {}'.format(prepared_request))
-        # print('prepared_request.url: {}'.format(prepared_request.url))
-        # print('params: {}'.format(params))
-        # print('settings: {}'.format(settings))
-
-        if opt_helper:
+        if opt_helper and entity_telemetry is None:
             opt_helper.log_debug(
-                f"Prepared Request: {prepared_request} {prepared_request.url} {prepared_request.body}"
+                "Prepared Dynatrace request: stage={} entity_type={} "
+                "proxy_used={} certificate_verification={}".format(
+                    request_kind_from_endpoint_name(endpoint.name) or "other",
+                    normalize_entity_type(request_entity_type),
+                    bool(settings.get("proxies")),
+                    bool(effective_verify),
+                )
             )
-            opt_helper.log_debug(f"url: {url}")
-            opt_helper.log_debug(f"headers: {prepared_request.headers}")
-            opt_helper.log_debug(f"params: {params}")
-            opt_helper.log_debug(f"Settings: {settings}")
 
         for response_json in _get_dynatrace_data(
-            session, prepared_request, settings, opt_helper
+            session,
+            prepared_request,
+            settings,
+            opt_helper,
+            entity_telemetry=entity_telemetry,
+            request_kind=request_kind_from_endpoint_name(endpoint.name),
+            entity_type=request_entity_type,
         ):
-            parsed_response = parse_dynatrace_response(response_json, endpoint)
-
-            if opt_helper:
-                opt_helper.log_debug(f"Parsed Response: {parsed_response}")
+            try:
+                parsed_response = parse_dynatrace_response(response_json, endpoint)
+            except Exception as error:
+                if entity_telemetry is not None:
+                    entity_telemetry.record_processing_error(
+                        request_kind_from_endpoint_name(endpoint.name),
+                        request_entity_type,
+                        error,
+                    )
+                raise
 
             if parsed_response:
                 yield parsed_response
 
 
 def _get_dynatrace_data(
-    session, prepared_request: PreparedRequest, settings: dict, opt_helper
+    session,
+    prepared_request: PreparedRequest,
+    settings: dict,
+    opt_helper,
+    log_response_body=True,
+    entity_telemetry: Optional[EntityDetailsTelemetry] = None,
+    request_kind=None,
+    entity_type=None,
 ) -> json:
-    base_url = prepared_request.url.replace(prepared_request.path_url, "")
     while True:
+        response = None
+        request_started = time.perf_counter() if entity_telemetry is None else 0.0
         try:
-            response: Response = session.send(prepared_request, **settings)
+            send_request = lambda: session.send(prepared_request, **settings)
+            if entity_telemetry is not None and request_kind is not None:
+                response: Response = entity_telemetry.send(
+                    send_request,
+                    request_kind,
+                    entity_type,
+                )
+            else:
+                response = send_request()
             response.raise_for_status()  # raise HTTPError if status >=400
 
-            if opt_helper:
-                opt_helper.log_debug(f"Response: {response.text}")
+            if opt_helper and entity_telemetry is None:
+                opt_helper.log_debug(
+                    "Dynatrace response: stage={} entity_type={} status={} "
+                    "bytes={}".format(
+                        request_kind or "other",
+                        normalize_entity_type(entity_type),
+                        response.status_code,
+                        len(response.content),
+                    )
+                )
 
             response_json: json = response.json()
 
-            if opt_helper:
-                opt_helper.log_debug(f"Parsed response: {response_json}")
+            if entity_telemetry is not None and request_kind is not None:
+                entity_telemetry.observe_response(
+                    request_kind, entity_type, response_json
+                )
 
+            if opt_helper:
                 # If totalCount is in the response, log it
-                if "totalCount" in response_json:
+                if entity_telemetry is None and "totalCount" in response_json:
                     opt_helper.log_info(
                         f"correlation_id: {opt_helper.correlation_id}, "
-                        f'dynatrace_json_response_size: {response_json["totalCount"]}'
+                        f'dynatrace_response_total_count: {response_json["totalCount"]}'
                     )
 
             yield response_json
@@ -826,21 +918,43 @@ def _get_dynatrace_data(
             )
 
         except requests.exceptions.HTTPError as err:
-            if opt_helper:
-                # Log the status code and error message
-                opt_helper.log_error(
-                    f"correlation_id: {opt_helper.correlation_id}, HTTP Error: {err}"
+            if opt_helper and entity_telemetry is None:
+                status_code = (
+                    int(err.response.status_code) if err.response is not None else 0
                 )
-
-                # If the server sent a response, log the response body
-                if err.response is not None:
-                    opt_helper.log_error(f"Details: {err.response.text}")
+                size = (
+                    len(err.response.content) if err.response is not None else 0
+                )
+                opt_helper.log_error(
+                    safe_api_error_message(
+                        opt_helper.correlation_id,
+                        request_kind,
+                        entity_type,
+                        status_code,
+                        (time.perf_counter() - request_started) * 1000,
+                        size,
+                        type(err).__name__,
+                    )
+                )
             break
 
         except Exception as e:
-            if opt_helper:
+            if entity_telemetry is not None and request_kind is not None:
+                if response is not None:
+                    entity_telemetry.record_processing_error(
+                        request_kind, entity_type, e
+                    )
+            elif opt_helper:
                 opt_helper.log_error(
-                    f"Unexpected error: {e}, correlation_id {opt_helper.correlation_id}"
+                    safe_api_error_message(
+                        opt_helper.correlation_id,
+                        request_kind,
+                        entity_type,
+                        0,
+                        (time.perf_counter() - request_started) * 1000,
+                        0,
+                        type(e).__name__,
+                    )
                 )
             break
 
