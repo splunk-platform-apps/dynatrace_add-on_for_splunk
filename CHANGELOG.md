@@ -1,0 +1,24 @@
+# Changelog
+
+## [Unreleased]
+
+### Changed
+
+- Simplified development setup and separated offline testing from Splunk runtime checks.
+- Removed legacy CircleCI, Docker and test scaffolding. No input settings changed.
+
+## [2.1.9] - 2026-11-12
+
+### Added
+
+- Optional parallel Entity Details collection, experimental ID batching,
+  run-health reporting and per-input diagnostics.
+
+### Changed
+
+- Preserve complete Entity Details JSON and report incomplete runs.
+- Declare Python 3.9 and 3.13 for input and REST entry points. Ship hash-locked
+  dependencies with security backports. This build does not support Splunk 9.x.
+
+See the [2.1.9 release notes](package/RELEASE_NOTES.md) and the
+[qualification record](docs/release-2.1.9.md) for upgrade guidance.

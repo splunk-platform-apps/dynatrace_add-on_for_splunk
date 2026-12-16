@@ -15,7 +15,7 @@ BIN_DIR = (Path(os.environ["DYNATRACE_TEST_APP"]) if os.environ.get("DYNATRACE_T
 if str(BIN_DIR) not in sys.path:
     sys.path.insert(0, str(BIN_DIR))
 
-from benchmarks import entity_details_profile as profile  # noqa: E402
+from tests.benchmarks import entity_details_profile as profile  # noqa: E402
 import util  # noqa: E402
 
 

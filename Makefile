@@ -14,7 +14,7 @@ UCC_VERSION ?= 6.4.0
 UCC_PYTHON ?= $(DEV_PYTHON)
 BACKPORT_PYTHON ?= $(DEV_PYTHON)
 ADDON_PYTHON ?= $(DEV_PYTHON)
-SLIM ?= /Applications/Splunk/bin/slim
+SLIM ?= $(DEV_VENV)/bin/slim
 
 UCC_VENV := $(BUILD_DIR)/ucc-$(UCC_VERSION)
 UCC_GEN := $(UCC_VENV)/bin/ucc-gen
@@ -25,7 +25,7 @@ PACKAGED_MODINPUT_SCRIPT_PATHS := $(addprefix $(TA_NAME)/bin/,$(addsuffix .py,$(
 FORBIDDEN_ARTIFACT_PATHS := opentelemetry|grpc|(^|/)local/|\.env|\.slimignore|\.uccignore|secret|password|api[_-]?token|auth[_-]?token|dynatrace_entity_profile\.py|(^|/)benchmarks/
 
 .PHONY: help dev-env beta package local-output ucc-build verify-package check-tools check-runtime-pins check-modinput-scripts test clean-build
-.PHONY: test-scaling
+.PHONY: test-scaling test-offline candidate verify-archive smoke-package
 .PHONY: backport-deps backport-review
 
 BUILD_STAMP := $(shell date -u +%Y%m%dT%H%M%SZ)
@@ -40,9 +40,11 @@ help:
 	@printf '%s\n' \
 		'Build targets:' \
 		'  make beta VERSION=2.1.8-beta4      Build, package, and verify a beta tarball.' \
-		'  make package VERSION=2.1.9          Build and verify the locked production candidate.' \
+		'  make candidate                      Build and verify archive contents without Splunk.' \
+		'  make package ADDON_PYTHON=...       Also smoke-test with the Splunk interpreter.' \
 		'  make local-output VERSION=2.1.8     Rebuild output/ for the local Splunk symlink.' \
 		'  make verify-package VERSION=...     Verify an existing tarball in releases/.' \
+		'  make test-offline TEST_APP=...      Run pytest against a built app.' \
 		'  make test                           Run focused entity-selector tests.' \
 		'  make backport-review                Same build, retained in a separate review directory.' \
 		'' \
@@ -52,10 +54,12 @@ help:
 		'  BACKPORT_PYTHON=.venv/bin/python    Source/patch builder; Python 3.12+ required.' \
 		'  BACKPORT_DIR=.build/<fresh-name>    Immutable dependency/build evidence directory.' \
 		'  ADDON_PYTHON=python3.9              Python used to verify the packaged runtime.' \
-		'  SLIM=/Applications/Splunk/bin/slim  Splunk packaging toolkit path.'
+		'  SLIM=.venv/bin/slim                 Splunk packaging toolkit path.'
 
-dev-env:
-	$(UV) venv --allow-existing --python 3.12 "$(DEV_VENV)"
+dev-env: $(DEV_VENV)/pyvenv.cfg
+
+$(DEV_VENV)/pyvenv.cfg: .python-version
+	$(UV) venv --allow-existing --python "$(shell cat .python-version)" "$(DEV_VENV)"
 
 beta:
 	@if [[ "$(VERSION)" != *beta* ]]; then \
@@ -64,10 +68,13 @@ beta:
 	fi
 	@$(MAKE) package VERSION="$(VERSION)"
 
-package: check-tools check-runtime-pins check-package-destination ucc-build
+package: candidate
+	@$(MAKE) smoke-package BACKPORT_DIR="$(BACKPORT_DIR)"
+
+candidate: check-tools check-runtime-pins check-package-destination ucc-build
 	@mkdir -p "$(RELEASE_DIR)"
 	"$(SLIM)" package "$(BUILT_APP)" --output-dir "$(RELEASE_DIR)"
-	@$(MAKE) verify-package VERSION="$(VERSION)" BACKPORT_DIR="$(BACKPORT_DIR)" OUTPUT_DIR="$(OUTPUT_DIR)" RELEASE_DIR="$(RELEASE_DIR)"
+	@$(MAKE) verify-archive VERSION="$(VERSION)" BACKPORT_DIR="$(BACKPORT_DIR)" OUTPUT_DIR="$(OUTPUT_DIR)" RELEASE_DIR="$(RELEASE_DIR)"
 
 .PHONY: check-package-destination
 check-package-destination:
@@ -85,22 +92,18 @@ ucc-build: dev-env check-runtime-pins check-modinput-scripts backport-deps $(UCC
 		--pip-custom-flag="--no-compile --ignore-installed --no-index --find-links=$(BACKPORT_ABS)/wheelhouse --require-hashes --python-version=3.9 --only-binary=:all:" \
 		--overwrite
 
-$(UCC_GEN):
+$(UCC_GEN): | dev-env
 	@mkdir -p "$(BUILD_DIR)"
-	$(UV) venv --python 3.12 "$(UCC_VENV)"
+	$(UV) venv --python "$(UCC_PYTHON)" "$(UCC_VENV)"
 	$(UV) pip install --python "$(UCC_VENV)/bin/python" "splunk-add-on-ucc-framework==$(UCC_VERSION)"
 
-$(BUILD_DIR):
-	@mkdir -p "$@"
-
-check-tools:
+check-tools: dev-env
 	@command -v rg >/dev/null
 	@command -v "$(UV)" >/dev/null
 	@"$(DEV_PYTHON)" --version
-	@"$(ADDON_PYTHON)" --version
 	@test -x "$(SLIM)"
 
-check-runtime-pins:
+check-runtime-pins: dev-env
 	"$(BACKPORT_PYTHON)" scripts/build_backports.py --check
 
 check-modinput-scripts:
@@ -108,7 +111,10 @@ check-modinput-scripts:
 		test -x "$$script" || { echo "ERROR: $$script must be executable for Splunk modular input registration"; exit 1; }; \
 	done
 
-verify-package:
+verify-package: verify-archive
+	@$(MAKE) smoke-package BACKPORT_DIR="$(BACKPORT_DIR)"
+
+verify-archive:
 	@test -f "$(ARTIFACT)"
 	@mkdir -p "$(BUILD_DIR)"
 	@if tar -tzf "$(ARTIFACT)" | rg -i '$(FORBIDDEN_ARTIFACT_PATHS)'; then \
@@ -116,11 +122,20 @@ verify-package:
 		exit 1; \
 	fi
 	"$(BACKPORT_PYTHON)" scripts/verify_backport_archive.py "$(BACKPORT_DIR)" --archive "$(ARTIFACT)" --generated "$(BUILT_APP)"
+
+smoke-package:
 	@app_path="$$("$(BACKPORT_PYTHON)" -c 'import json; print(json.load(open("$(BACKPORT_DIR)/artifact-verification.json"))["app"])')"; \
 		"$(ADDON_PYTHON)" scripts/validate_backport_runtime.py "$$app_path" --smoke
 
 test: dev-env
 	"$(DEV_PYTHON)" -m unittest tests.test_dynatrace_entity_selectors -v
+
+TEST_APP ?= $(BUILT_APP)
+test-offline: dev-env
+	@test -d "$(TEST_APP)/lib/splunktaucclib" || { echo 'Set TEST_APP to a built or extracted add-on directory.'; exit 1; }
+	DYNATRACE_TEST_LIVE=0 DYNATRACE_TEST_APP="$(abspath $(TEST_APP))" \
+		PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$(abspath $(TEST_APP))/lib:package/bin:." \
+		"$(DEV_PYTHON)" -m pytest -q tests $(PYTEST_ARGS)
 
 # Local-only HTTP/TLS fixtures bind 127.0.0.1; no tenant credentials are used.
 SCALING_LIB ?= $(BUILT_APP)/lib
@@ -137,9 +152,9 @@ clean-build:
 
 # One resolver/build path for both production candidates and review artifacts.
 # The builder refuses an existing directory, including one with incomplete work.
-backport-deps:
+backport-deps: dev-env
 	@mkdir -p "$(BUILD_DIR)"
-	"$(BACKPORT_PYTHON)" scripts/build_backports.py --output "$(BACKPORT_DIR)"
+	UV="$(UV)" "$(BACKPORT_PYTHON)" scripts/build_backports.py --output "$(BACKPORT_DIR)"
 
 backport-review:
 	@$(MAKE) package BACKPORT_DIR="$(BACKPORT_DIR)" RELEASE_DIR="$(BACKPORT_DIR)/release-HOLD"

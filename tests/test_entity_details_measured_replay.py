@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: LicenseRef-Splunk-1-2020
 """Pure capacity and local transport checks for measured-workload replay."""
 import unittest
-from benchmarks.entity_details_measured_replay import TypeMetrics, blocked_socket, capacity_bounds, replay
-from benchmarks.entity_details_loopback_probe import payload
+from tests.benchmarks.entity_details_measured_replay import TypeMetrics, blocked_socket, capacity_bounds, replay
+from tests.benchmarks.entity_details_loopback_probe import payload
 
 
 class MeasuredReplayTests(unittest.TestCase):

@@ -143,10 +143,17 @@ def main():
     # Independently prove imports with no repository on sys.path.
     child_env = dict(os.environ, PYTHONPATH=os.pathsep.join(paths[:2]))
     with tempfile.TemporaryDirectory() as directory:
-        child = subprocess.run([sys.executable, "-B", "-c",
-            "import requests, urllib3, dynatrace_api_v2; print(requests.__file__); print(urllib3.__file__)"],
-            cwd=directory, env=child_env, capture_output=True, text=True, check=True, timeout=20)
-    assert all(str(app / "lib") in line for line in child.stdout.splitlines()), child.stdout
+        # UCC prints a banner outside Splunk. Check paths in the child, not its stdout.
+        subprocess.run([sys.executable, "-B", "-c", """
+import sys
+from pathlib import Path
+import requests, urllib3, dynatrace_api_v2
+
+app = Path(sys.argv[1])
+for module, folder in ((requests, "lib"), (urllib3, "lib"), (dynatrace_api_v2, "bin")):
+    if not Path(module.__file__).resolve().is_relative_to(app / folder):
+        raise ImportError(f"Unexpected module origin: {module.__file__}")
+""", str(app)], cwd=directory, env=child_env, check=True, timeout=20)
     if args.smoke:
         smoke(app)
         passed = True

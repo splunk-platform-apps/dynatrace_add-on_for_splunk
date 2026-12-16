@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import unittest
 
-from benchmarks.entity_details_performance import (
+from tests.benchmarks.entity_details_performance import (
     DEFAULT_DEPLOYMENT_FIXTURE,
     DEFAULT_FIXTURE,
     VERSION_SPECS,

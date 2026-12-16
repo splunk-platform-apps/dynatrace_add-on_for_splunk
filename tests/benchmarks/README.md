@@ -10,5 +10,5 @@ Fetch those tags when testing a shallow clone. The tests use synthetic responses
 the loopback HTTP/TLS fixtures do not contact a real Dynatrace tenant.
 
 Run the exact-archive suite with `scripts/validate_backport_runtime.py` as described
-in [release qualification](../docs/release-2.1.9.md). Profiling helpers are test
+in [release qualification](../../docs/release-2.1.9.md). Profiling helpers are test
 tools only and are not bundled in the installable app.

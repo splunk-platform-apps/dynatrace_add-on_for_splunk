@@ -34,16 +34,10 @@ from typing import Any, Iterable, Mapping, Sequence
 from urllib.parse import parse_qs, unquote, urlparse
 
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_FIXTURE = (
-    REPO_ROOT / "benchmarks" / "fixtures" / "synthetic_entity_details.inputs.conf"
-)
-DEFAULT_DEPLOYMENT_FIXTURE = (
-    REPO_ROOT
-    / "benchmarks"
-    / "fixtures"
-    / "synthetic_deployments.json"
-)
+REPO_ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+DEFAULT_FIXTURE = FIXTURES / "synthetic_entity_details.inputs.conf"
+DEFAULT_DEPLOYMENT_FIXTURE = FIXTURES / "synthetic_deployments.json"
 OBSERVED_OLD_INTERVAL_MINUTES = 15.0
 OBSERVED_NEW_INTERVAL_MINUTES = 120.0
 OBSERVED_EVENTS_PER_RUN = 100_000
