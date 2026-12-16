@@ -25,6 +25,12 @@ from dynatrace_types import *
 
 version = "2.1.6"
 script_location: Path = Path(__file__).resolve()
+TESTS_DIR = script_location.parent
+LIVE_TESTS_ENABLED = os.environ.get("DYNATRACE_TEST_LIVE") == "1"
+SKIP_LIVE_TEST = unittest.skipUnless(
+    LIVE_TESTS_ENABLED,
+    "live Dynatrace tests require DYNATRACE_TEST_LIVE=1 and configured credentials",
+)
 
 
 class MockModularInput:
@@ -229,7 +235,7 @@ def manual_pickle_review():
 
 class TestUtil(unittest.TestCase):
     def setUp(self):
-        self.spec = parse_open_api_spec(Path("dynatrace_oas_spec3.json"))
+        self.spec = parse_open_api_spec(TESTS_DIR / "dynatrace_oas_spec3.json")
 
     @staticmethod
     def generate_dynatrace_params():
@@ -772,6 +778,7 @@ class TestUtil(unittest.TestCase):
     #
     #             self.assertEqual(result, result)
 
+    @SKIP_LIVE_TEST
     def test_live_execute_session_entities(self):
         print()
         endpoint = (Endpoint.ENTITIES, Endpoint.ENTITY)
@@ -784,6 +791,7 @@ class TestUtil(unittest.TestCase):
         for entity in result:
             print(f"entity: {entity}")
 
+    @SKIP_LIVE_TEST
     def test_live_execute_session_problems(self):
         print()
         endpoint = Endpoint.PROBLEMS
@@ -796,6 +804,7 @@ class TestUtil(unittest.TestCase):
         for problem in result:
             print(f"problem: {problem}")
 
+    @SKIP_LIVE_TEST
     def test_live_execute_session_problem_details(self):
         print()
         mock_helper = MockModularInput()
@@ -811,6 +820,7 @@ class TestUtil(unittest.TestCase):
         for problem in result:
             print(f"problem: {problem}")
 
+    @SKIP_LIVE_TEST
     def test_live_execute_session_synthetic(self):
         print()
         endpoint = (Endpoint.SYNTHETIC_MONITORS_HTTP, Endpoint.SYNTHETIC_MONITOR_HTTP)
@@ -823,6 +833,7 @@ class TestUtil(unittest.TestCase):
         for synthetic in result:
             print(f"synthetic: {synthetic}")
 
+    @SKIP_LIVE_TEST
     def test_live_synthetic_monitors_v2(self):
         print()
         endpoint = Endpoint.SYNTHETIC_TESTS_ON_DEMAND
@@ -835,6 +846,7 @@ class TestUtil(unittest.TestCase):
         for synthetic in result:
             print(f"synthetic: {synthetic}")
 
+    @SKIP_LIVE_TEST
     def test_live_synthetic_monitors_details_hack_v2(self):
         print()
         endpoint = (
@@ -850,6 +862,7 @@ class TestUtil(unittest.TestCase):
         for synthetic in result:
             print(f"synthetic: {synthetic}")
 
+    @SKIP_LIVE_TEST
     def test_live_synthetic_locations(self):
         print()
         endpoint = Endpoint.SYNTHETIC_LOCATIONS
@@ -862,6 +875,7 @@ class TestUtil(unittest.TestCase):
         for synthetic in result:
             print(f"synthetic: {synthetic}")
 
+    @SKIP_LIVE_TEST
     def test_live_synthetic_on_demand(self):
         print()
         endpoint = Endpoint.SYNTHETIC_TESTS_ON_DEMAND
@@ -874,6 +888,7 @@ class TestUtil(unittest.TestCase):
         for synthetic in result:
             print(f"synthetic: {synthetic}")
 
+    @SKIP_LIVE_TEST
     def test_live_events(self):
         print()
         endpoint = Endpoint.EVENTS
@@ -903,7 +918,7 @@ metric_selector_list = [
     'builtin:kubernetes.pods:filter(eq("k8s.cluster.name","preproduction")):splitBy("dt.entity.cloud_application"):max',
 ]
 
-metric_selector_file_path = "metric_selectors.txt"
+metric_selector_file_path = TESTS_DIR / "metric_selectors.txt"
 
 
 # NEW IDEA!
@@ -977,6 +992,7 @@ class TestMetricsUtil(unittest.TestCase):
         print(f"deftault_time: {default_time}")
 
     @unittest.skip("Pickle files are not available, need to re-record")
+    @unittest.skip("recorded pickle fixtures are not part of the repository")
     def test_metric_request(self):
         print()
         script_location: Path = Path(__file__).resolve()
@@ -1155,6 +1171,7 @@ class TestMetricsUtil(unittest.TestCase):
                     for key in example_data:
                         self.assertIn(key, example_data.keys())
 
+    @SKIP_LIVE_TEST
     def test_live_metric_execute_session(self):
         print()
         metric_selectors_from_file = """builtin:host.cpu.iowait

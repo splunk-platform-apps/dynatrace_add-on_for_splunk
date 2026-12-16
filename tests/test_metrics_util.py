@@ -1,4 +1,5 @@
 import pathlib
+import unittest
 from wsgiref import util
 
 import package.bin.metrics_util as dt_metrics
@@ -26,7 +27,7 @@ metric_selector_list = ['builtin:host.cpu.usage:max',
                         'builtin:host.cpu.usage:splitBy()',
                         'builtin:kubernetes.pods:filter(eq("k8s.cluster.name","preproduction")):splitBy("dt.entity.cloud_application"):max']
 
-metric_selector_file_path = 'metric_selectors.txt'
+metric_selector_file_path = Path(__file__).resolve().parent / 'metric_selectors.txt'
 
 
 class TestMetricsUtil(TestCase):
@@ -72,6 +73,7 @@ class TestMetricsUtil(TestCase):
         print(f'start_timestamp: {start_timestamp}')
         print(f'deftault_time: {deftault_time}')
 
+    @unittest.skip("recorded pickle fixtures are not part of the repository")
     def test_metric_request(self):
         path_from_package = Path('package/tests/pickle_requests')
         pickle_path = Path('pickle_requests')

@@ -18,6 +18,10 @@ git submodule update --init --recursive
 
 # Build and verification commands are below. Do not install app runtime
 # dependencies into your global Python or Splunk installation.
+
+uv venv .venv --python 3.12
+source .venv/bin/activate
+uv pip install -r requirements-dev.txt
 ```
 
 

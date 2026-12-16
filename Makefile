@@ -6,10 +6,14 @@ PACKAGE_DIR := package
 BUILD_DIR := .build
 RELEASE_DIR := releases
 
-VERSION ?= $(shell python3 -c 'import json; print(json.load(open("globalConfig.json"))["meta"]["version"])')
+UV ?= uv
+DEV_VENV ?= .venv
+DEV_PYTHON ?= $(DEV_VENV)/bin/python
+VERSION ?= $(shell sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' globalConfig.json | head -n 1)
 UCC_VERSION ?= 6.4.0
-UCC_PYTHON ?= python3.12
-ADDON_PYTHON ?= python3.9
+UCC_PYTHON ?= $(DEV_PYTHON)
+BACKPORT_PYTHON ?= $(DEV_PYTHON)
+ADDON_PYTHON ?= $(DEV_PYTHON)
 SLIM ?= /Applications/Splunk/bin/slim
 
 UCC_VENV := $(BUILD_DIR)/ucc-$(UCC_VERSION)
@@ -20,11 +24,10 @@ PACKAGED_MODINPUT_SCRIPT_PATHS := $(addprefix $(TA_NAME)/bin/,$(addsuffix .py,$(
 
 FORBIDDEN_ARTIFACT_PATHS := opentelemetry|grpc|(^|/)local/|\.env|\.slimignore|\.uccignore|secret|password|api[_-]?token|auth[_-]?token|dynatrace_entity_profile\.py|(^|/)benchmarks/
 
-.PHONY: help beta package local-output ucc-build verify-package check-tools check-runtime-pins check-modinput-scripts test clean-build
+.PHONY: help dev-env beta package local-output ucc-build verify-package check-tools check-runtime-pins check-modinput-scripts test clean-build
 .PHONY: test-scaling
 .PHONY: backport-deps backport-review
 
-BACKPORT_PYTHON ?= python3.12
 BUILD_STAMP := $(shell date -u +%Y%m%dT%H%M%SZ)
 BACKPORT_DIR ?= $(BUILD_DIR)/package-$(VERSION)-$(BUILD_STAMP)
 BACKPORT_INSTALLER_PYTHON = $(BACKPORT_DIR)/toolchain/bin/python
@@ -45,11 +48,14 @@ help:
 		'' \
 		'Important knobs:' \
 		'  UCC_VERSION=6.4.0                   UCC used in the private build venv.' \
-		'  UCC_PYTHON=python3.12               Python used to create the UCC build venv.' \
-		'  BACKPORT_PYTHON=python3.12          Source/patch builder; Python 3.12+ required.' \
+		'  UCC_PYTHON=.venv/bin/python         Python selector for UCC tooling.' \
+		'  BACKPORT_PYTHON=.venv/bin/python    Source/patch builder; Python 3.12+ required.' \
 		'  BACKPORT_DIR=.build/<fresh-name>    Immutable dependency/build evidence directory.' \
 		'  ADDON_PYTHON=python3.9              Python used to verify the packaged runtime.' \
 		'  SLIM=/Applications/Splunk/bin/slim  Splunk packaging toolkit path.'
+
+dev-env:
+	$(UV) venv --allow-existing --python 3.12 "$(DEV_VENV)"
 
 beta:
 	@if [[ "$(VERSION)" != *beta* ]]; then \
@@ -70,7 +76,7 @@ check-package-destination:
 local-output:
 	@$(MAKE) ucc-build OUTPUT_DIR=output VERSION="$(VERSION)"
 
-ucc-build: check-runtime-pins check-modinput-scripts backport-deps $(UCC_GEN)
+ucc-build: dev-env check-runtime-pins check-modinput-scripts backport-deps $(UCC_GEN)
 	@test -f "$$(dirname "$(BACKPORT_INSTALLER_PYTHON)")/../pyvenv.cfg" || { echo 'Installer must be the disposable build environment.'; exit 1; }
 	PIP_NO_INDEX=1 PIP_FIND_LINKS="$(BACKPORT_ABS)/tool-wheels $(BACKPORT_ABS)/wheelhouse" \
 		"$(UCC_GEN)" build --source "$(BACKPORT_DIR)/overlay/package" \
@@ -81,17 +87,16 @@ ucc-build: check-runtime-pins check-modinput-scripts backport-deps $(UCC_GEN)
 
 $(UCC_GEN):
 	@mkdir -p "$(BUILD_DIR)"
-	"$(UCC_PYTHON)" -m venv "$(UCC_VENV)"
-	"$(UCC_VENV)/bin/python" -m pip install --upgrade pip
-	"$(UCC_VENV)/bin/python" -m pip install "splunk-add-on-ucc-framework==$(UCC_VERSION)"
+	$(UV) venv --python 3.12 "$(UCC_VENV)"
+	$(UV) pip install --python "$(UCC_VENV)/bin/python" "splunk-add-on-ucc-framework==$(UCC_VERSION)"
 
 $(BUILD_DIR):
 	@mkdir -p "$@"
 
 check-tools:
 	@command -v rg >/dev/null
-	@"$(UCC_PYTHON)" --version
-	@"$(BACKPORT_PYTHON)" --version
+	@command -v "$(UV)" >/dev/null
+	@"$(DEV_PYTHON)" --version
 	@"$(ADDON_PYTHON)" --version
 	@test -x "$(SLIM)"
 
@@ -114,8 +119,8 @@ verify-package:
 	@app_path="$$("$(BACKPORT_PYTHON)" -c 'import json; print(json.load(open("$(BACKPORT_DIR)/artifact-verification.json"))["app"])')"; \
 		"$(ADDON_PYTHON)" scripts/validate_backport_runtime.py "$$app_path" --smoke
 
-test:
-	python -m unittest tests.test_dynatrace_entity_selectors -v
+test: dev-env
+	"$(DEV_PYTHON)" -m unittest tests.test_dynatrace_entity_selectors -v
 
 # Local-only HTTP/TLS fixtures bind 127.0.0.1; no tenant credentials are used.
 SCALING_LIB ?= $(BUILT_APP)/lib

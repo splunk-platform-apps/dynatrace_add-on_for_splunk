@@ -39,7 +39,7 @@ jobs:
         id: ort-action
         with:
           WorkDir: .
-          UsePython3: "3.7"
+          UsePython3: "3.12"
       - name: ort-action-artifacts-reports
         uses: actions/upload-artifact@v2
         with:
@@ -109,25 +109,17 @@ jobs:
       - name: Setup python
         uses: actions/setup-python@v2
         with:
-          python-version: 3.7
-      - name: Get pip cache dir
-        id: pip-cache
-        run: |
-          echo "::set-output name=dir::$(pip cache dir)"
+          python-version: 3.12
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
       - name: Run Check there are libraries to scan
         id: checklibs
         run: if [ -f package/lib/requirements.txt ]; then echo "::set-output name=ENABLED::true"; fi
-      - name: pip cache
-        if: ${{ steps.checklibs.outputs.ENABLED == 'true' }}
-        uses: actions/cache@v2
-        with:
-          path: ${{ steps.pip-cache.outputs.dir }}
-          key: ${{ runner.os }}-pip-${{ hashFiles('package/lib/requirements.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-pip-
       - name: Install deps
         if: ${{ steps.checklibs.outputs.ENABLED == 'true' }}
-        run: pip install -r package/lib/requirements.txt
+        run: |
+          uv venv --allow-existing .venv --python 3.12
+          uv pip install --python .venv/bin/python -r package/lib/requirements.txt
       - uses: snyk/actions/setup@master
       - uses: actions/setup-go@v1
         with:
@@ -155,25 +147,18 @@ jobs:
       - name: Setup python
         uses: actions/setup-python@v2
         with:
-          python-version: 3.7
-      - name: Get pip cache dir
-        id: pip-cache
-        run: |
-          echo "::set-output name=dir::$(pip cache dir)"
+          python-version: 3.12
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
       - name: Run Check there are libraries to scan
         id: checklibs
-        run: if [ -f requirements_dev.txt ]; then echo "::set-output name=ENABLED::true"; fi
-      - name: pip cache
-        if: ${{ steps.checklibs.outputs.ENABLED == 'true' }}
-        uses: actions/cache@v2
-        with:
-          path: ${{ steps.pip-cache.outputs.dir }}
-          key: ${{ runner.os }}-pip-${{ hashFiles('requirements_dev.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-pip-
+        run: if [ -f requirements-dev.txt ]; then echo "::set-output name=ENABLED::true"; fi
       - name: Install deps
         if: ${{ steps.checklibs.outputs.ENABLED == 'true' }}
-        run: pip install -r requirements_dev.txt
+        run: |
+          uv venv --allow-existing .venv --python 3.12
+          uv pip install --python .venv/bin/python -r requirements-dev.txt
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
       - name: Semantic Release Get Next
         id: semantic
         if: github.event_name != 'pull_request'
@@ -252,13 +237,17 @@ jobs:
     strategy:
       matrix:
         python-version:
-          - "3.7"
+          - "3.12"
     steps:
       - uses: actions/checkout@v2
       - name: Setup python
         uses: actions/setup-python@v2
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+      - name: Create test environment
+        run: uv venv .venv --python ${{ matrix.python-version }}
       - name: Get pip cache dir
         id: pip-cache
         run: |
@@ -277,10 +266,13 @@ jobs:
           path: output
       - name: Setup addon
         run: |
-          if [ ! -f requirements_dev.txt ]; then echo no requirements;exit 0 ;fi
-          pip install -r requirements_dev.txt
+          if [ ! -f requirements-dev.txt ]; then echo no requirements;exit 0 ;fi
+          uv pip install --python .venv/bin/python -r requirements-dev.txt
       - name: Run Pytest with coverage
-        run: pytest --cov=./ --cov-report=xml --junitxml=test-results/junit.xml tests/unit
+        run: |
+          APP_LIB=$(find output -type d -path '*/lib' -print -quit)
+          PYTHONPATH="$GITHUB_WORKSPACE/package/bin:$GITHUB_WORKSPACE:$APP_LIB" \
+            .venv/bin/pytest --cov=./ --cov-report=xml --junitxml=test-results/junit.xml tests
       - name: Run Check if codecov enabled
         id: checkcodecov
         run: if [ -n "$CODECOV_TOKEN" ]; then echo "::set-output name=ENABLED::true"; fi
@@ -400,33 +392,6 @@ jobs:
         id: artifactid
         run: |
           echo "::set-output name=result::$(echo ${{ fromJSON(steps.meta.outputs.json).tags[0] }})"
-
-  # test-integration:
-  #   runs-on: ubuntu-latest
-  #   needs:
-  #     - artifact-registry
-  #   steps:
-  #     - name: Extract branch name
-  #       shell: bash
-  #       run: |
-  #         if [ -z $GITHUB_HEAD_REF ]
-  #         then
-  #           REF=${GITHUB_REF##*/}
-  #         else
-  #           REF=$GITHUB_HEAD_REF
-  #         fi
-  #         echo current ref is ${{ github.ref }}
-  #         echo current head ref is ${{ github.head_ref }}
-  #         echo using $REF
-  #         echo "##[set-output name=branch;]$(echo $REF)"
-  #       id: extract_branch
-  #     - name: Trigger CircleCI build-beta workflow.
-  #       uses: promiseofcake/circleci-trigger-action@v1
-  #       with:
-  #         user-token: ${{ secrets.CIRCLECI_TOKEN }}
-  #         project-slug: ${{ github.repository }}
-  #         branch: ${{ steps.extract_branch.outputs.branch }}
-  #         payload: '{"run_test_integration_workflow": true, "artifact": "${{ needs.artifact-registry.outputs.artifact }}"}'
 
   # - name: Semantic Release
   #   uses: cycjimmy/semantic-release-action@v2.5.4
