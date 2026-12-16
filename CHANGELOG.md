@@ -4,6 +4,7 @@
 
 ### Changed
 
+- CI checks tags against the changelog and builds candidates without publishing them.
 - Simplified development setup and separated offline testing from Splunk runtime checks.
 - Removed legacy CircleCI, Docker and test scaffolding. No input settings changed.
 

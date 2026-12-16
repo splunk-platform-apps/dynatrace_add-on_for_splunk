@@ -9,7 +9,7 @@ and handlers from [globalConfig.json](../globalConfig.json) and
 
 ## Build a local candidate
 
-Use Bash, Git, Make, ripgrep and uv. From the repository root:
+Use Bash, Git, Make and uv. From the repository root:
 
 ```sh
 make dev-env
@@ -53,3 +53,18 @@ only when you intend to replace that output.
 See [release qualification](release-2.1.9.md) for exact-archive tests and
 platform limits. Preserve the qualified archive; rebuilding the same version
 does not reproduce its qualification.
+
+## CI and publication
+
+Pull requests run the candidate build, tests, AppInspect and repository checks.
+The workflow checks the manifest and UCC version against the first numbered
+changelog entry. On a version tag, the tag must match too (optional `v` prefix).
+A version check does not authorize publication.
+
+Pushes to main, develop and version tags also run the service-backed scans.
+These use GitHub Actions secrets `FOSSA_INTERNAL_KEY`, `SEMGREP_KEY`,
+`SNYK_TOKEN` and `VT_API_KEY`. VirusTotal receives the candidate archive.
+The [organization's standard build](https://github.com/splunk-platform-apps/.github/blob/main/.github/workflows/reusable-build-appinspect-release.yml)
+invokes UCC directly. Keep this repository's Make build until the shared
+workflow supports the patched wheelhouse. Publish only the exact archive
+that passes release qualification.

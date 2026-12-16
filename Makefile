@@ -98,7 +98,7 @@ $(UCC_GEN): | dev-env
 	$(UV) pip install --python "$(UCC_VENV)/bin/python" "splunk-add-on-ucc-framework==$(UCC_VERSION)"
 
 check-tools: dev-env
-	@command -v rg >/dev/null
+	@command -v grep >/dev/null
 	@command -v "$(UV)" >/dev/null
 	@"$(DEV_PYTHON)" --version
 	@test -x "$(SLIM)"
@@ -117,7 +117,7 @@ verify-package: verify-archive
 verify-archive:
 	@test -f "$(ARTIFACT)"
 	@mkdir -p "$(BUILD_DIR)"
-	@if tar -tzf "$(ARTIFACT)" | rg -i '$(FORBIDDEN_ARTIFACT_PATHS)'; then \
+	@if tar -tzf "$(ARTIFACT)" | grep -Ei '$(FORBIDDEN_ARTIFACT_PATHS)'; then \
 		echo 'ERROR: forbidden dependency or sensitive/local path found in artifact'; \
 		exit 1; \
 	fi

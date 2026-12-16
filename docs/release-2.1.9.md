@@ -91,7 +91,6 @@ the dependency inventory. Full tests bind loopback fixtures only; `--smoke`
 prohibits sockets and checks six input schemas and nine REST handler imports.
 Historical replay tests need public `v2.1.6` and `v2.1.8` tags available locally.
 
-Legacy GitHub workflows use obsolete packaging dependencies and are not a
-qualified producer of this release. Do not substitute their output for the
-checksummed archive. The staging workflow creates a draft release against the
-clean branch, without pushing a version tag or merging `main`.
+The CI workflow builds review candidates. Do not substitute a rebuild for
+the checksummed archive above. Publishing the qualified archive is a separate
+maintainer step; CI does not create releases, move tags or upload to Splunkbase.
