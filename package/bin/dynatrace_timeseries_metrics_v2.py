@@ -116,7 +116,8 @@ class ModInputdynatrace_timeseries_metrics_v2(base_mi.BaseModInput):
                             'dimension_map': dimension_map
                         }
                         serialized = json.dumps(event_data)
-                        event = helper.new_event(data=serialized, time=timestamp, index=index)
+                        # Dynatrace uses milliseconds; Splunk event time is in seconds.
+                        event = helper.new_event(data=serialized, time=timestamp / 1000, index=index)
                         ew.write_event(event)
 
     def get_account_fields(self):

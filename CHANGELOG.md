@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- Metrics API v2 now sends event time to Splunk in seconds, preserving
+  millisecond precision. The JSON `timestamp` field remains in milliseconds.
+
 - Use UTC for collection windows on hosts in any time zone and report the packaged
   version in API requests. Keep response bodies and event payloads out of collector logs.
   The legacy Problems input now stops on HTTP errors before parsing the response.

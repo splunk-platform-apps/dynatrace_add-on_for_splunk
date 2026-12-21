@@ -1,10 +1,41 @@
 """Offline metric selector, response and Splunk event contracts."""
+import json
 import unittest
+from io import StringIO
 from pathlib import Path
+from unittest.mock import Mock, patch
 
+from defusedxml.ElementTree import fromstring
+from splunklib.modularinput import EventWriter
+
+import dynatrace_timeseries_metrics_v2 as metrics_v2
 import metrics_util
 import util
 from util import Endpoint
+
+
+def test_metrics_v2_xml_time_uses_seconds_and_json_keeps_milliseconds():
+    args = {
+        "dynatrace_account": {"username": "https://tenant.invalid", "password": "fixture"},
+        "index": "test",
+        "dynatrace_collection_interval": "5",
+        "dynatrace_metric_selectors_v2_textarea": "cpu",
+    }
+    helper = Mock()
+    helper.get_arg.side_effect = args.__getitem__
+    helper.new_event = metrics_v2.base_mi.BaseModInput.new_event.__get__(helper)
+    timestamps = [1797854400123, 1797854460123]
+    series = {"timestamps": timestamps, "values": [0, 1]}
+    page = {"resolution": "1m", "result": [{"metricId": "cpu", "data": [series]}]}
+    stream = StringIO()
+    writer = EventWriter(stream)
+    with patch.object(util, "execute_session", side_effect=[[], [page]]):
+        metrics_v2.ModInputdynatrace_timeseries_metrics_v2.collect_events(helper, writer)
+    writer.close()
+
+    events = fromstring(stream.getvalue()).findall("event")
+    assert [json.loads(e.findtext("data"))["timestamp"] for e in events] == timestamps
+    assert [float(e.findtext("time")) for e in events] == [1797854400.123, 1797854460.123]
 
 
 class TestMetricsUtil(unittest.TestCase):
