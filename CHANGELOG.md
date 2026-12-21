@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Requests no longer repeat identifiers such as `entityId` and `metricKey`
+  in the query string when the URL path already contains them.
+
 ### Changed
 
 - CI checks tags against the changelog and builds candidates without publishing them.

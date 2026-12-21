@@ -86,11 +86,21 @@ class TestUtil(unittest.TestCase):
                 self.assertEqual([url for url, _, _ in prepared],
                                  [TENANT + path + suffix for suffix in suffixes])
 
+    def test_path_ids_are_not_repeated_as_query_parameters(self):
+        for endpoint in Endpoint:
+            key = endpoint.url_path_param
+            if key:
+                with self.subTest(endpoint=endpoint):
+                    prepared = util.prepare_dynatrace_params(TENANT, endpoint, {key: "id"})
+                    for _, query, _ in prepared:
+                        self.assertNotIn(key, query)
+
     def test_prepare_dynatrace_request(self):
         # Expected query names from the Environment API 2.0.0 OpenAPI snapshot.
         cases = [
             (Endpoint.ENTITIES, {"pageSize": "10", "entitySelector": "HOST"},
              {"from": "1234", "pageSize": "10", "entitySelector": 'type("HOST")'}),
+            (Endpoint.ENTITY, {"entityId": "HOST-1"}, {"from": "1234"}),
             (Endpoint.PROBLEMS, {}, {"from": "1234"}),
             (Endpoint.EVENTS, {}, {"from": "1234"}),
             (Endpoint.SYNTHETIC_TESTS_ON_DEMAND, {}, {"schedulingFrom": "1234"}),

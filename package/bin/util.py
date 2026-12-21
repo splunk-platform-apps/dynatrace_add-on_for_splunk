@@ -496,16 +496,11 @@ def prepare_dynatrace_params(base_url, endpoint: Endpoint, params, extra_params=
         # {'metricSelector': 'builtin:host.cpu.usage:merge(0):avg, metricselector2, etc...'}
         prepared_params["metricSelector"] = ",".join(extra_params)
         yield url, format_params(endpoint, prepared_params), endpoint
-    elif endpoint == Endpoint.SYNTHETIC_MONITOR_HTTP_V2 and endpoint.extra_params:
-        for extra_param in endpoint.extra_params:  # loop through ["SUCCESS", "FAILURE"]
-            result_url = url + "/" + extra_param  # Append the suffix
-            yield result_url, format_params(endpoint, params), endpoint
-    elif endpoint == Endpoint.SYNTHETIC_MONITOR_ENTITY_V2 and endpoint.extra_params:
-        for extra_param in endpoint.extra_params:  # loop through ["SUCCESS", "FAILURE"]
-            result_url = url + "/" + extra_param  # Append the suffix
-            yield result_url, format_params(endpoint, params), endpoint
+    elif endpoint in (Endpoint.SYNTHETIC_MONITOR_HTTP_V2, Endpoint.SYNTHETIC_MONITOR_ENTITY_V2):
+        for result_type in endpoint.extra_params:
+            yield url + "/" + result_type, format_params(endpoint, prepared_params), endpoint
     else:
-        yield url, format_params(endpoint, params), endpoint
+        yield url, format_params(endpoint, prepared_params), endpoint
 
 
 def prepare_dynatrace_request(session: Session, url: URL, params: Params):
