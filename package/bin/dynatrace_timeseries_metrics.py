@@ -1,47 +1,16 @@
+import json
 import os
 import sys
 import time
-import datetime
-import json
 import uuid
 
-bin_dir = os.path.basename(__file__)
-
-'''
-'''
-import import_declare_test
-
-import os
-import os.path as op
-import sys
-import time
-import datetime
-import json
-
-import traceback
-import requests
+import import_declare_test  # noqa: F401 - load the add-on's bundled libraries first
 from splunklib import modularinput as smi
-from solnlib import conf_manager
-from solnlib import log
-from solnlib.modular_input import checkpointer
 from splunktaucclib.modinput_wrapper import base_modinput as base_mi
-import requests
+
 import util
 
-# encoding = utf-8
-
-
-'''
-    IMPORTANT
-    Edit only the validate_input and collect_events functions.
-    Do not edit any other part in this file.
-    This file is generated only once when creating the modular input.
-'''
-'''
-# For advanced users, if you want to create single instance mod input, uncomment this method.
-def use_single_instance_mode():
-    return True
-'''
+bin_dir = os.path.basename(__file__)
 
 
 class ModInputdynatrace_timeseries_metrics(base_mi.BaseModInput):
@@ -85,23 +54,14 @@ class ModInputdynatrace_timeseries_metrics(base_mi.BaseModInput):
         return "Splunk_TA_Dynatrace"
 
     def validate_input(helper, definition):
-        """Implement your own validation logic to validate the input stanza configurations"""
-        # This example accesses the modular input variable
-        # dynatrace_tenant = definition.parameters.get('dynatrace_tenant', None)
-        # dynatrace_api_token = definition.parameters.get('dynatrace_api_token', None)
-        # dynatrace_collection_interval = definition.parameters.get('dynatrace_collection_interval', None)
         pass
 
     def collect_events(helper, ew):
         ''' Updated for Splunk 8 '''
         '''SSL Verification'''
 
-        # opt_ssl_certificate_verification = helper.get_arg('ssl_certificate_verification')
         opt_ssl_certificate_verification = util.get_ssl_certificate_verification(helper)
 
-        '''
-        Force HTTPS
-        '''
 
         dynatrace_account_input = helper.get_arg("dynatrace_account")
         dynatrace_tenant_input = dynatrace_account_input["username"]
@@ -113,8 +73,6 @@ class ModInputdynatrace_timeseries_metrics(base_mi.BaseModInput):
         else:
             opt_dynatrace_tenant = 'https://' + dynatrace_tenant_input
 
-        '''
-        '''
 
         opt_dynatrace_api_token = dynatrace_account_input["password"]
         opt_dynatrace_collection_interval = helper.get_arg('dynatrace_collection_interval')

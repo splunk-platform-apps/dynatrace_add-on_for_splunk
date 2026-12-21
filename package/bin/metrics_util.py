@@ -1,53 +1,8 @@
-import datetime
-import json
-import os
-import sys
-import time
-from pathlib import Path
-from typing import Dict, Union, List
-
-import util
-import requests
-import itertools
 import re
+from pathlib import Path
+from typing import List
+
 from dynatrace_types_37 import *
-# from dynatrace_types import *
-
-
-def prepare_and_get_data(api_type, tenant, token, params, session, helper):
-    request_info = util.prepare_dynatrace_params(api_type, token, tenant)
-    helper.log_debug(f"Request Info: {request_info}")
-    data = util.get_dynatrace_data(session, request_info, opt_helper=helper)
-
-    if data is None:
-        helper.log_error(f"Failed to fetch data for request: {request_info}")
-        # Handle the error as needed: retry, return early, raise exception, etc.
-
-    return data
-
-
-def parse_series_collection(series_collection: MetricSeriesCollection) -> List[MetricSeries]:
-    """Parse a MetricSeriesCollection into a list of MetricSeries.
-
-    Args:
-        series_collection (MetricSeriesCollection): A MetricSeriesCollection.
-
-    Returns:
-        list[MetricSeries]: A list of MetricSeries.
-    """
-    return series_collection['data']
-
-
-def parse_series(series: MetricSeries) -> List[DataPoint]:
-    """Parse a MetricSeries into a list of DataPoints.
-
-    Args:
-        series (MetricSeries): A MetricSeries.
-
-    Returns:
-        list[DataPoint]: A list of DataPoints.
-    """
-    return series['data']
 
 
 def flatten_and_zip_timeseries(timeseries_data: MetricData):
@@ -87,44 +42,6 @@ def build_event_data(item: DataPoint, metric_descriptor: MetricDescriptor, opt_d
     return event_data
 
 
-def get_dynatrace_metrics_descriptors(tenant, api_token, metric_selector, time=None, page_size=100, verify=True):
-    """Get Dynatrace metrics descriptors from the API v2.
-
-    Args:
-        tenant (str): Dynatrace
-        api_token (str): Dynatrace API token
-        metric_selector (str): Metric selector.
-        time (str): Time range for the problems. Defaults to None.
-        page_size (int): Number of problems to return. Defaults to 100.
-
-    Returns:
-        json: JSON response from the API.
-    """
-    # Set the headers
-    headers = {
-        'Authorization': 'Api-Token {}'.format(api_token),
-        'version': 'Splunk_TA_Dynatrace'
-    }
-    # Set the parameters
-    if time is None:
-        parameters = {
-            'metricSelector': metric_selector,
-            'pageSize': page_size
-        }
-    else:
-        parameters = {
-            'metricSelector': metric_selector,
-            'from': time,
-            'pageSize': page_size
-        }
-    # Set the URL
-    url = tenant + '/api/v2/metrics/query/descriptors'
-    # Get the problems
-    response = requests.get(url, headers=headers, params=parameters, verify=verify)
-    # Return the response
-    return response.json()
-
-
 def parse_metric_selector(metric_selectors: List[str]) -> MetricSelector:
     """Parse a list of metric selectors into a string for the API call.
 
@@ -134,13 +51,7 @@ def parse_metric_selector(metric_selectors: List[str]) -> MetricSelector:
     Returns:
         MetricSelector: A string of metric selectors.
     """
-    metric_selector_str = ''
-    for selector in metric_selectors:
-        metric_selector_str += selector + '\n'
-
-    metric_selector = MetricSelector(metric_selector_str[:-1])
-
-    return metric_selector
+    return MetricSelector("\n".join(metric_selectors))
 
 
 def parse_metric_selectors_from_file(file_path: Path):

@@ -1,35 +1,16 @@
+import json
 import os
 import sys
 import time
-import datetime
-import json
 import uuid
 
-bin_dir = os.path.basename(__file__)
-
-'''
-'''
-import import_declare_test
-
-import os
-import os.path as op
-import sys
-import time
-import datetime
-import json
-
-import traceback
-import requests
+import import_declare_test  # noqa: F401 - load the add-on's bundled libraries first
 from splunklib import modularinput as smi
-from solnlib import conf_manager
-from solnlib import log
-from solnlib.modular_input import checkpointer
 from splunktaucclib.modinput_wrapper import base_modinput as base_mi
-import requests
+
 import util
 
-
-# encoding = utf-8
+bin_dir = os.path.basename(__file__)
 
 
 class ModInputdynatrace_timeseries_single_metric(base_mi.BaseModInput):
@@ -85,16 +66,9 @@ class ModInputdynatrace_timeseries_single_metric(base_mi.BaseModInput):
         pass
 
     def collect_events(helper, ew):
-        '''
-        Verify SSL Certificate
-        '''
 
-        # opt_ssl_certificate_verification = helper.get_arg('ssl_certificate_verification')
         opt_ssl_certificate_verification = util.get_ssl_certificate_verification(helper)
 
-        '''
-        Force HTTPS
-        '''
 
         dynatrace_account_input = helper.get_arg("dynatrace_account")
         dynatrace_tenant_input = dynatrace_account_input["username"]
@@ -106,8 +80,6 @@ class ModInputdynatrace_timeseries_single_metric(base_mi.BaseModInput):
         else:
             opt_dynatrace_tenant = 'https://' + dynatrace_tenant_input
 
-        '''
-        '''
 
         opt_dynatrace_api_token = dynatrace_account_input["password"]
         opt_dynatrace_metric = helper.get_arg('dynatrace_metric')

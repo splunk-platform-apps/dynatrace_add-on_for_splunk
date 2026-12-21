@@ -1,31 +1,13 @@
+import json
 import os
 import sys
 import time
-import datetime
-import json
 import uuid
 
-bin_dir = os.path.basename(__file__)
-
-'''
-'''
-import import_declare_test
-
-import os
-import os.path as op
-import sys
-import time
-import datetime
-import json
-
-import traceback
-import requests
+import import_declare_test  # noqa: F401 - load the add-on's bundled libraries first
 from splunklib import modularinput as smi
-from solnlib import conf_manager
-from solnlib import log
-from solnlib.modular_input import checkpointer
 from splunktaucclib.modinput_wrapper import base_modinput as base_mi
-import requests
+
 import util
 from dynatrace_entity_selectors import (
     ENTITY_SELECTOR_FIELD,
@@ -36,12 +18,9 @@ from dynatrace_entity_plan import CONFIG_DEFAULTS, PREFIX, CollectionError, poli
 from dynatrace_entity_transport import HttpTransport, snapshot_transport
 from dynatrace_entity_collector import EntityCollector
 from dynatrace_entity_telemetry import EntityDetailsTelemetry, parse_schedule_seconds
-from pathlib import Path
 from dynatrace_types_37 import *
 
-
-
-# encoding = utf-8
+bin_dir = os.path.basename(__file__)
 
 
 def optional_input(helper, name):
@@ -198,7 +177,6 @@ class ModInputdynatrace_api_v2(base_mi.BaseModInput):
             endpoint: Endpoint = Endpoint.get_endpoint(endpoint_string)
 
         opt_dynatrace_collection_interval_minutes: CollectionInterval = CollectionInterval(int(helper.get_arg("dynatrace_collection_interval")))
-        # opt_ssl_certificate_verification = helper.get_arg('ssl_certificate_verification')
         opt_ssl_certificate_verification = util.get_ssl_certificate_verification(helper)
         index = helper.get_arg("index")
 

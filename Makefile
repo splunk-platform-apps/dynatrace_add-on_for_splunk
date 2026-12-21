@@ -20,7 +20,6 @@ UCC_VENV := $(BUILD_DIR)/ucc-$(UCC_VERSION)
 UCC_GEN := $(UCC_VENV)/bin/ucc-gen
 MODINPUT_SCRIPTS := dynatrace_api_v2 dynatrace_entity dynatrace_problem dynatrace_timeseries_metrics dynatrace_timeseries_metrics_v2 dynatrace_timeseries_single_metric
 MODINPUT_SCRIPT_PATHS := $(addprefix $(PACKAGE_DIR)/bin/,$(addsuffix .py,$(MODINPUT_SCRIPTS)))
-PACKAGED_MODINPUT_SCRIPT_PATHS := $(addprefix $(TA_NAME)/bin/,$(addsuffix .py,$(MODINPUT_SCRIPTS)))
 
 FORBIDDEN_ARTIFACT_PATHS := opentelemetry|grpc|(^|/)local/|\.env|\.slimignore|\.uccignore|secret|password|api[_-]?token|auth[_-]?token|dynatrace_entity_profile\.py|(^|/)benchmarks/
 
@@ -39,10 +38,10 @@ ARTIFACT := $(RELEASE_DIR)/$(TA_NAME)-$(VERSION).tar.gz
 help:
 	@printf '%s\n' \
 		'Build targets:' \
-		'  make beta VERSION=2.1.8-beta4      Build, package, and verify a beta tarball.' \
+		'  make beta VERSION=2.1.9-beta1      Build, package, and verify a beta tarball.' \
 		'  make candidate                      Build and verify archive contents without Splunk.' \
 		'  make package ADDON_PYTHON=...       Also smoke-test with the Splunk interpreter.' \
-		'  make local-output VERSION=2.1.8     Rebuild output/ for the local Splunk symlink.' \
+		'  make local-output VERSION=2.1.9     Rebuild output/ for the local Splunk symlink.' \
 		'  make verify-package VERSION=...     Verify an existing tarball in releases/.' \
 		'  make test-offline TEST_APP=...      Run pytest against a built app.' \
 		'  make test                           Run focused entity-selector tests.' \
@@ -63,7 +62,7 @@ $(DEV_VENV)/pyvenv.cfg: .python-version
 
 beta:
 	@if [[ "$(VERSION)" != *beta* ]]; then \
-		echo 'ERROR: beta builds must set VERSION to a beta version, e.g. VERSION=2.1.8-beta3'; \
+		echo 'ERROR: beta builds must set VERSION to a beta version, e.g. VERSION=2.1.9-beta1'; \
 		exit 2; \
 	fi
 	@$(MAKE) package VERSION="$(VERSION)"

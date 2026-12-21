@@ -2,6 +2,7 @@
 import json
 import os
 import unittest
+from pathlib import Path
 from datetime import datetime, timezone
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit
@@ -203,9 +204,12 @@ class TestUtil(unittest.TestCase):
 class TestLiveDynatrace(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        secrets = util.parse_secrets_env()
-        cls.tenant = secrets["dynatrace_tenant"]
-        cls.token = secrets["dynatrace_api_token"]
+        # Keep test credentials outside the generated app.
+        path = Path(__file__).resolve().parents[1] / "package" / "secrets.env"
+        secrets = dict(line.split("=", 1) for line in path.read_text().splitlines()
+                       if line.strip() and not line.lstrip().startswith("#"))
+        cls.tenant = secrets["dynatrace_tenant"].strip()
+        cls.token = secrets["dynatrace_api_token"].strip()
 
     def check_session(self, endpoints, params, selectors=None):
         # Empty windows are valid. Fail on reported HTTP errors, not on zero records.
