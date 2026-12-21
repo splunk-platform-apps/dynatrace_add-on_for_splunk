@@ -38,7 +38,7 @@ INPUTS = (
     "dynatrace_timeseries_metrics", "dynatrace_api_v2", "dynatrace_timeseries_metrics_v2",
 )
 RUNTIME_MODULES = (
-    "dynatrace_api_v2", "util", "dynatrace_types", "dynatrace_entity_selectors",
+    "dynatrace_api_v2", "util", "metrics_util", "dynatrace_types", "dynatrace_entity_selectors",
     "dynatrace_entity_telemetry", "dynatrace_entity_plan", "dynatrace_entity_request",
     "dynatrace_entity_collector", "dynatrace_entity_transport",
     "dynatrace_entity_scaling_telemetry", "dynatrace_entity_run_health",

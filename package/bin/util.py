@@ -9,7 +9,10 @@ from enum import Enum
 from dataclasses import dataclass
 from requests import Response, Request, PreparedRequest, Session
 import time
-from dynatrace_types_37 import *
+from dynatrace_types import (
+    CollectionInterval, Entity, MetricData, MetricDescriptor, MetricDescriptorCollection,
+    Params, PathParam, Problem, ResponseSelector, StartTime, Tenant, URL, WrittenSinceParam,
+)
 
 import json
 import certifi

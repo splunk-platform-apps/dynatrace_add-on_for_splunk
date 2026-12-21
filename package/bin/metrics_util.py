@@ -2,7 +2,10 @@ import re
 from pathlib import Path
 from typing import List
 
-from dynatrace_types_37 import *
+from dynatrace_types import (
+    DataPoint, DimensionMap, MetricData, MetricDescriptor, MetricSelector,
+    MetricSeries, MetricSeriesCollection, Tenant,
+)
 
 
 def flatten_and_zip_timeseries(timeseries_data: MetricData):

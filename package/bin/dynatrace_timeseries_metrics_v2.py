@@ -2,6 +2,7 @@ import json
 import os
 import sys
 import uuid
+from typing import Iterable
 
 import import_declare_test  # noqa: F401 - load the add-on's bundled libraries first
 from splunklib import modularinput as smi
@@ -10,7 +11,7 @@ from splunktaucclib.modinput_wrapper import base_modinput as base_mi
 import util
 from util import Endpoint
 from metrics_util import parse_metric_selectors_text_area
-from dynatrace_types_37 import *
+from dynatrace_types import MetricDescriptorCollection, Params
 
 bin_dir = os.path.basename(__file__)
 
@@ -80,7 +81,7 @@ class ModInputdynatrace_timeseries_metrics_v2(base_mi.BaseModInput):
         helper.log_debug(f'dynatrace_collection_interval_minutes: {opt_dynatrace_collection_interval_minutes}')
         helper.log_debug(f'metric_selectors: {metric_selectors}')
 
-        metric_descriptor_list: List[MetricDescriptorCollection] = util.execute_session(Endpoint.METRICS, tenant, api_token, Params({}), metric_selectors, opt_helper=helper)
+        metric_descriptor_list: Iterable[MetricDescriptorCollection] = util.execute_session(Endpoint.METRICS, tenant, api_token, Params({}), metric_selectors, opt_helper=helper)
 
         metric_descriptor_mapping = {}
         for metric_descriptor in metric_descriptor_list:

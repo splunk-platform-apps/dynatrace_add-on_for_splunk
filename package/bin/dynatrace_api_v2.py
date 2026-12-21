@@ -18,7 +18,7 @@ from dynatrace_entity_plan import CONFIG_DEFAULTS, PREFIX, CollectionError, poli
 from dynatrace_entity_transport import HttpTransport, snapshot_transport
 from dynatrace_entity_collector import EntityCollector
 from dynatrace_entity_telemetry import EntityDetailsTelemetry, parse_schedule_seconds
-from dynatrace_types_37 import *
+from dynatrace_types import APIToken, CollectionInterval, Tenant
 
 bin_dir = os.path.basename(__file__)
 
