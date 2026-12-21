@@ -55,46 +55,27 @@ class ModInputdynatrace_problem(base_mi.BaseModInput):
         pass
 
     def collect_events(helper, ew):
-
-
-        opt_ssl_certificate_verification = util.get_ssl_certificate_verification(helper)
-
-        dynatrace_account_input = helper.get_arg("dynatrace_account")
-        dynatrace_tenant_input = dynatrace_account_input["username"]
-
-        if dynatrace_tenant_input.find('https://') == 0:
-            opt_dynatrace_tenant = dynatrace_tenant_input
-        elif dynatrace_tenant_input.find('http://') == 0:
-            opt_dynatrace_tenant = dynatrace_tenant_input.replace('http://', 'https://')
-        else:
-            opt_dynatrace_tenant = 'https://' + dynatrace_tenant_input
-
-        opt_dynatrace_api_token = dynatrace_account_input["password"]
+        verify = util.get_ssl_certificate_verification(helper)
+        account = helper.get_arg("dynatrace_account")
+        opt_dynatrace_tenant = util.parse_url(account["username"])
+        headers = util.prepare_dynatrace_headers(account["password"])
         opt_dynatrace_collection_interval = helper.get_arg('dynatrace_collection_interval')
 
-        headers = {'Authorization': 'Api-Token {}'.format(opt_dynatrace_api_token),
-                   'version': 'Splunk TA 1.0.3'}
         api_url = opt_dynatrace_tenant + '/api/v1/problem/feed' + '?relativeTime=' + opt_dynatrace_collection_interval
 
-        response = helper.send_http_request(api_url, "GET", headers=headers, parameters=None, payload=None,
-                                            cookies=None, verify=opt_ssl_certificate_verification, cert=None,
-                                            timeout=None, use_proxy=True)
-        try:
-            response.raise_for_status()
-        except:
-            helper.log_error(response.text)
+        response = util.legacy_get(helper, api_url, headers, verify)
+        if response is None:
+            return
 
-        r_data = response.json()
-        z = json.dumps(r_data)
-        x = json.loads(z)
-        entityDict = x["result"]["problems"]
+        data = response.json()
+        entityDict = data["result"]["problems"]
 
         for problems in entityDict:
             HECEvent = json.dumps(problems, sort_keys=True)
             event = helper.new_event(data=HECEvent, source=None, index=None, sourcetype=None)
             ew.write_event(event)
 
-            #   Save the name of the Dynatrace Server that this data came from
+        #   Save the name of the Dynatrace Server that this data came from
         event = helper.new_event(data='{"dynatrace_server":"' + opt_dynatrace_tenant + '"}', index=None, source=None,
                                  sourcetype=None)
         ew.write_event(event)

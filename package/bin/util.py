@@ -1,5 +1,6 @@
 import os
-from datetime import datetime, timedelta
+from configparser import ConfigParser
+from datetime import datetime, timedelta, timezone
 from typing import Any, List, Optional, Tuple, Union
 import urllib3
 from pathlib import Path
@@ -26,15 +27,27 @@ from dynatrace_entity_telemetry import (
     REQUEST_DESCRIPTOR,
     REQUEST_DETAIL,
     normalize_entity_type,
+    format_message,
+    response_status,
     safe_api_error_message,
 )
 
 __author__ = "David Connett"
-__version__ = "2.1.6"
 __maintainer__ = "David Connett"
 __email__ = "dconnett@splunk.com"
 __status__ = "Development"
 __license__ = "Splunk General Terms"
+
+
+def _app_version():
+    # UCC writes the selected build version to the packaged launcher stanza.
+    config = ConfigParser(interpolation=None)
+    config.read(Path(__file__).resolve().parents[1] / "default" / "app.conf", encoding="utf-8")
+    return config.get("launcher", "version", fallback="unknown")
+
+
+__version__ = _app_version()
+
 
 @dataclass
 class EndpointInfo:
@@ -201,40 +214,22 @@ def parse_url(url):
 
 
 def default_time() -> WrittenSinceParam:
-    written_since = (datetime.now() - timedelta(minutes=1)).timestamp()
-    last_hour: WrittenSinceParam = WrittenSinceParam(
-        {"written_since": f"{written_since}"}
-    )
-    return last_hour
+    written_since = (datetime.now(timezone.utc) - timedelta(minutes=1)).timestamp()
+    return WrittenSinceParam({"written_since": str(written_since)})
 
 
 def get_from_time(minutes: CollectionInterval = 60) -> int:
-    """Calculate unix stamp n minutes ago. Return unix epoch time in milliseconds with no decimals"""
-    from_time_float = (datetime.now() - timedelta(minutes=minutes)).timestamp()
-
-    # Round to nearest millisecond
-    from_time: int = math.floor(from_time_float * 1000)
-
-    # Return the time
-    return from_time
+    """Return epoch milliseconds without applying the collector's local UTC offset."""
+    start = datetime.now(timezone.utc) - timedelta(minutes=minutes)
+    return math.floor(start.timestamp() * 1000)
 
 
-def calculate_utc_start_timestamp(minutes: Optional[int] = 60) -> StartTime:
-    """Calculate unix timestamp n minutes ago in UTC"""
-    now: datetime = datetime.utcnow()
-    time_range: timedelta = timedelta(minutes=minutes)
-    start_time: datetime = now - time_range
-    timestamp: StartTime = StartTime(math.floor(start_time.timestamp() * 1000))
-
-    return timestamp
+def calculate_utc_start_timestamp(minutes: int = 60) -> StartTime:
+    return StartTime(get_from_time(minutes))
 
 
-def get_from_time_utc(minutes: Optional[int] = 60) -> int:
-    """Calculate unix stamp n minutes ago in UTC. Return unix epoch time in milliseconds with no decimals"""
-    from_time = calculate_utc_start_timestamp(minutes)
-
-    # Return the time
-    return from_time
+def get_from_time_utc(minutes: int = 60) -> int:
+    return calculate_utc_start_timestamp(minutes)
 
 
 def find_format_key(value: str) -> Optional[str]:
@@ -333,6 +328,27 @@ def prepare_dynatrace_headers(api_token, extra_headers=None):
         "version": f"Splunk_TA_Dynatrace {__version__}",
     }
     return {**headers, **extra_headers} if extra_headers else headers
+
+
+def legacy_get(helper, url, headers, verify, parameters=None):
+    """Keep the UCC proxy/TLS settings and never log request or response content."""
+    try:
+        response = helper.send_http_request(
+            url, "GET", headers=headers, parameters=parameters, verify=verify, use_proxy=True
+        )
+        response.raise_for_status()
+        return response
+    except requests.RequestException as error:
+        message = format_message("dynatrace_api_error", (
+            ("correlation_id", helper.correlation_id),
+            ("http_status", response_status(error.response)),
+            ("exception_class", type(error).__name__),
+        ))
+        # A transport failure aborts this poll; HTTP errors affect just this request.
+        if not isinstance(error, requests.HTTPError):
+            raise requests.RequestException(message) from None
+        helper.log_error(message)
+        return None
 
 
 def prepare_dynatrace_params(base_url, endpoint: Endpoint, params, extra_params=None):

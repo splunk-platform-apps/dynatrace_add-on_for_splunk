@@ -66,28 +66,14 @@ class ModInputdynatrace_timeseries_single_metric(base_mi.BaseModInput):
         pass
 
     def collect_events(helper, ew):
-
-        opt_ssl_certificate_verification = util.get_ssl_certificate_verification(helper)
-
-
-        dynatrace_account_input = helper.get_arg("dynatrace_account")
-        dynatrace_tenant_input = dynatrace_account_input["username"]
-
-        if dynatrace_tenant_input.find('https://') == 0:
-            opt_dynatrace_tenant = dynatrace_tenant_input
-        elif dynatrace_tenant_input.find('http://') == 0:
-            opt_dynatrace_tenant = dynatrace_tenant_input.replace('http://', 'https://')
-        else:
-            opt_dynatrace_tenant = 'https://' + dynatrace_tenant_input
-
-
-        opt_dynatrace_api_token = dynatrace_account_input["password"]
+        verify = util.get_ssl_certificate_verification(helper)
+        account = helper.get_arg("dynatrace_account")
+        opt_dynatrace_tenant = util.parse_url(account["username"])
+        headers = util.prepare_dynatrace_headers(account["password"])
         opt_dynatrace_metric = helper.get_arg('dynatrace_metric')
         opt_aggregation_type = helper.get_arg('aggregation_type')
         opt_dynatrace_collection_interval = helper.get_arg('dynatrace_collection_interval')
 
-        headers = {'Authorization': 'Api-Token {}'.format(opt_dynatrace_api_token),
-                   'version': 'Splunk TA 1.0.3'}
         api_url = opt_dynatrace_tenant + '/api/v1/timeseries'
         parameters = {'queryMode': 'total',
                       'relativeTime': opt_dynatrace_collection_interval,
@@ -96,27 +82,20 @@ class ModInputdynatrace_timeseries_single_metric(base_mi.BaseModInput):
                       }
         hecTime = 0
 
-        response = helper.send_http_request(api_url, "GET", headers=headers, parameters=parameters, payload=None,
-                                            cookies=None, verify=opt_ssl_certificate_verification, cert=None,
-                                            timeout=None, use_proxy=True)
-        try:
-            response.raise_for_status()
-        except:
-            helper.log_error(response.text)
+        response = util.legacy_get(helper, api_url, headers, verify, parameters)
+        if response is None:
             return
 
         data = response.json()
-        z = json.dumps(data)
-        x = json.loads(z)
 
-        entityDict = x["result"]["entities"]
-        timeseriesId = x["result"]["timeseriesId"]
-        aggregationType = x["result"]["aggregationType"]
-        unit = x["result"]["unit"]
+        entityDict = data["result"]["entities"]
+        timeseriesId = data["result"]["timeseriesId"]
+        aggregationType = data["result"]["aggregationType"]
+        unit = data["result"]["unit"]
 
         resultDict = {}
 
-        for entityKeyList, results in x["result"]["dataPoints"].items():
+        for entityKeyList, results in data["result"]["dataPoints"].items():
             entities = entityKeyList.split(", ")
 
             for entity in entities:
@@ -140,8 +119,6 @@ class ModInputdynatrace_timeseries_single_metric(base_mi.BaseModInput):
                 event = helper.new_event(data=HECEvent, time=hecTime, host=None, index=None, source=None,
                                          sourcetype=None, done=True, unbroken=True)
                 ew.write_event(event)
-                # print str(resultDict) + "\r\n\r\n"
-                helper.log_debug(HECEvent)
 
         #   Save the name of the Dynatrace Server that this data came from
         event = helper.new_event(data='{"dynatrace_server":"' + opt_dynatrace_tenant + '"}', time=hecTime, host=None,

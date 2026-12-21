@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Use UTC for collection windows on hosts in any time zone and report the packaged
+  version in API requests. Keep response bodies and event payloads out of collector logs.
+  The legacy Problems input now stops on HTTP errors before parsing the response.
+
 - Requests no longer repeat identifiers such as `entityId` and `metricKey`
   in the query string when the URL path already contains them.
 

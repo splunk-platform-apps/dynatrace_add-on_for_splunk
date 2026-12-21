@@ -204,7 +204,6 @@ class ModInputdynatrace_api_v2(base_mi.BaseModInput):
             (Endpoint.SYNTHETIC_MONITORS_HTTP, Endpoint.SYNTHETIC_MONITOR_ENTITY_V2): "dynatrace:synthetic_monitor_entity_details"
         }
 
-        keys_to_remove = ['responseBody', 'peerCertificateDetails']
         sourcetype = sourcetype_mapping.get(endpoint, None)
         helper.log_debug('sourcetype: {}'.format(sourcetype))
 
@@ -227,13 +226,11 @@ class ModInputdynatrace_api_v2(base_mi.BaseModInput):
             opt_helper=helper,
         )
 
-        helper.log_debug('dynatrace_tenant: {}'.format(opt_dynatrace_tenant))
         helper.log_debug('dynatrace_collection_interval: {}'.format(opt_dynatrace_collection_interval_minutes))
 
         counter = 0
         if dynatrace_data:
             for record in dynatrace_data:
-                helper.log_debug('record: {}'.format(record))
                 serialized = json.dumps(record, sort_keys=True)
                 event = helper.new_event(data=serialized, host=None, index=index, source=None,
                                          sourcetype=sourcetype, done=True, unbroken=True)

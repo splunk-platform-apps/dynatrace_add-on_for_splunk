@@ -74,12 +74,8 @@ class ModInputdynatrace_timeseries_metrics_v2(base_mi.BaseModInput):
         opt_dynatrace_collection_interval_minutes = int(helper.get_arg("dynatrace_collection_interval"))
 
         metric_selectors = parse_metric_selectors_text_area(helper.get_arg('dynatrace_metric_selectors_v2_textarea'))
-        opt_ssl_certificate_verification = True
-
-        helper.log_debug(f'verify_ssl: {opt_ssl_certificate_verification}')
-        helper.log_debug(f'dynatrace_tenant: {tenant}')
         helper.log_debug(f'dynatrace_collection_interval_minutes: {opt_dynatrace_collection_interval_minutes}')
-        helper.log_debug(f'metric_selectors: {metric_selectors}')
+        helper.log_debug(f'metric_selector_count: {len(metric_selectors)}')
 
         metric_descriptor_list: Iterable[MetricDescriptorCollection] = util.execute_session(Endpoint.METRICS, tenant, api_token, Params({}), metric_selectors, opt_helper=helper)
 

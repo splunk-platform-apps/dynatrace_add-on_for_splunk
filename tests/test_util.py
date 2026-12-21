@@ -140,7 +140,7 @@ class TestUtil(unittest.TestCase):
 
     @patch.object(util, "datetime")
     def test_collection_time_windows(self, clock):
-        clock.now.return_value = clock.utcnow.return_value = datetime(
+        clock.now.return_value = datetime(
             2024, 1, 1, 0, 5, tzinfo=timezone.utc
         )
         midnight_ms = 1704067200000
@@ -148,6 +148,9 @@ class TestUtil(unittest.TestCase):
         self.assertEqual(util.calculate_utc_start_timestamp(5), midnight_ms)
         self.assertEqual(util.get_from_time_utc(5), midnight_ms)
         self.assertEqual(util.default_time(), {"written_since": "1704067440.0"})
+        for args, _ in clock.now.call_args_list:
+            self.assertEqual(args, (timezone.utc,))
+        clock.utcnow.assert_not_called()
 
     def test_get_dynatrace_data_paging(self):
         pages = [
