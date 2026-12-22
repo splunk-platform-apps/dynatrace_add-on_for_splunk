@@ -1,8 +1,8 @@
 # Entity Details collection and upgrade guide
 
-## Upgrade to 2.1.9
+## Upgrade to 2.1.10
 
-Install `Splunk_TA_Dynatrace-2.1.9.tar.gz` using your normal Splunk app upgrade
+Install `Splunk_TA_Dynatrace-2.1.10.tar.gz` using your normal Splunk app upgrade
 procedure after verifying its SHA-256 against the supplied manifest. The customer
 handoff ZIP is not an installable Splunk app. Retain the previous app archive and
 exact local configuration in your secure backup process.

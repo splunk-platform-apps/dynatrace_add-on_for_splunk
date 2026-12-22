@@ -1,102 +1,112 @@
-import pathlib
-from wsgiref import util
-
-import package.bin.metrics_util as dt_metrics
-import package.bin.util as util
-from unittest import TestCase
-from pprint import pprint
+"""Offline metric selector, response and Splunk event contracts."""
 import json
+import unittest
+from io import StringIO
 from pathlib import Path
-import pickle
+from unittest.mock import Mock, patch
+
+from defusedxml.ElementTree import fromstring
+from splunklib.modularinput import EventWriter
+
+import dynatrace_timeseries_metrics_v2 as metrics_v2
+import metrics_util
 import util
-import re
-from dynatrace_types import *
-from datetime import datetime, timedelta
-
-metric_selector = 'builtin:host.cpu.usage:merge(0):avg'
-metric_selectors_from_file = """builtin:host.cpu.usage:max
-builtin:host.cpu.usage:fold(max),builtin:host.cpu.usage:splitBy()
-builtin:kubernetes.pods
-  :filter(eq("k8s.cluster.name","preproduction"))
-  :splitBy("dt.entity.cloud_application")
-  :max"""
-
-metric_selector_list = ['builtin:host.cpu.usage:max',
-                        'builtin:host.cpu.usage:fold(max)',
-                        'builtin:host.cpu.usage:splitBy()',
-                        'builtin:kubernetes.pods:filter(eq("k8s.cluster.name","preproduction")):splitBy("dt.entity.cloud_application"):max']
-
-metric_selector_file_path = 'metric_selectors.txt'
+from util import Endpoint
 
 
-class TestMetricsUtil(TestCase):
-    def test_parse_metric_selectors(self):
-        metric_selector_file: Path = Path(metric_selector_file_path)
-        parsed_metric_selectors = dt_metrics.parse_metric_selectors_from_file(metric_selector_file)
-        for parsed, expected in zip(parsed_metric_selectors, metric_selector_list):
-            print(f'parsed: {parsed}, expected: {expected}')
-            self.assertEqual(expected, parsed)
+def test_metrics_v2_xml_time_uses_seconds_and_json_keeps_milliseconds():
+    args = {
+        "dynatrace_account": {"username": "https://tenant.invalid", "password": "fixture"},
+        "index": "test",
+        "dynatrace_collection_interval": "5",
+        "dynatrace_metric_selectors_v2_textarea": "cpu",
+    }
+    helper = Mock()
+    helper.get_arg.side_effect = args.__getitem__
+    helper.new_event = metrics_v2.base_mi.BaseModInput.new_event.__get__(helper)
+    timestamps = [1797854400123, 1797854460123]
+    series = {"timestamps": timestamps, "values": [0, 1]}
+    page = {"resolution": "1m", "result": [{"metricId": "cpu", "data": [series]}]}
+    stream = StringIO()
+    writer = EventWriter(stream)
+    with patch.object(util, "execute_session", side_effect=[[], [page]]):
+        metrics_v2.ModInputdynatrace_timeseries_metrics_v2.collect_events(helper, writer)
+    writer.close()
 
-        # Convert list into JSON formatted string for better readability
-        print(f'parsed_metric_selectors:\n{json.dumps(parsed_metric_selectors, indent=4)}')
+    events = fromstring(stream.getvalue()).findall("event")
+    assert [json.loads(e.findtext("data"))["timestamp"] for e in events] == timestamps
+    assert [float(e.findtext("time")) for e in events] == [1797854400.123, 1797854460.123]
 
-        parsed_metric_selectors_from_file = dt_metrics.parse_metric_selectors_from_file(metric_selector_file)
-        print(f'parsed_metric_selectors_from_file:\n{json.dumps(parsed_metric_selectors_from_file, indent=4)}')
+
+class TestMetricsUtil(unittest.TestCase):
+    def test_parse_metric_selectors_from_file(self):
+        selectors = metrics_util.parse_metric_selectors_from_file(
+            Path(__file__).with_name("metric_selectors.txt")
+        )
+        self.assertEqual(selectors, [
+            "builtin:host.cpu.usage:max",
+            "builtin:host.cpu.usage:fold(max)",
+            "builtin:host.cpu.usage:splitBy()",
+            'builtin:kubernetes.pods:filter(eq("k8s.cluster.name","preproduction"))'
+            ':splitBy("dt.entity.cloud_application"):max',
+        ])
 
     def test_parse_metric_selectors_text_area(self):
-        parsed_metric_selectors_text_area = dt_metrics.parse_metric_selectors_text_area(metric_selectors_from_file)
-        self.assertEqual(['builtin:host.cpu.usage:merge(0):avg'], dt_metrics.parse_metric_selectors_text_area(metric_selector))
-        print()
-        parsed_metric_selectors_text_area = dt_metrics.parse_metric_selectors_text_area(metric_selector)
-        # Use json.dumps for pretty-printing
-        print(f'parse_metric_selectors_text_area:\n{json.dumps(parsed_metric_selectors_text_area, indent=4)}')
+        single = "builtin:host.cpu.usage:merge(0):avg"
+        parse = metrics_util.parse_metric_selectors_text_area
+        self.assertEqual(parse(single), [single])
+        self.assertEqual(parse("cpu:max,cpu:min\nmemory\n\t:splitBy()\n  :avg\n"),
+                         ["cpu:max,cpu:min", "memory:splitBy():avg"])
+        self.assertEqual(parse(""), [])
+        self.assertEqual(parse(metrics_util.parse_metric_selector(["cpu", "memory"])),
+                         ["cpu", "memory"])
 
-    def test_time(self):
-        # Used in MetricsV2
-        opt_dynatrace_collection_interval_minutes: CollectionInterval = CollectionInterval(5)
-        end_time = f"{datetime.now().isoformat()}Z"
-        start_time = f"{(datetime.now() - timedelta(minutes=opt_dynatrace_collection_interval_minutes)).isoformat()}Z"
+    def test_metric_request_batching(self):
+        selectors = ["cpu:max", "memory:avg"]
+        tenant = "https://tenant.invalid"
+        descriptors = util.prepare_dynatrace_params(tenant, Endpoint.METRICS, {"time": 123}, selectors)
+        self.assertEqual(list(descriptors), [
+            (tenant + "/api/v2/metrics", {
+                "fields": "unit,aggregationTypes", "writtenSince": "123",
+                "metricSelector": "cpu:max,memory:avg",
+            }, Endpoint.METRICS),
+        ])
+        queries = util.prepare_dynatrace_params(tenant, Endpoint.METRICS_QUERY, {"time": 123}, selectors)
+        self.assertEqual(list(queries), [
+            (tenant + "/api/v2/metrics/query", {"metricSelector": selector, "from": "123"},
+             Endpoint.METRICS_QUERY) for selector in selectors
+        ])
 
-        print()
-        print(f'collection_interval_minutes: {opt_dynatrace_collection_interval_minutes}')
-        print(f'end_time: {end_time}')
-        print(f'start_time: {start_time}')
+    def test_metric_response_preserves_metadata(self):
+        descriptor = {"metricId": "cpu", "unit": "Percent"}
+        collection = {"metrics": [descriptor], "totalCount": 1}
+        self.assertEqual(util.parse_dynatrace_response(collection, Endpoint.METRICS), collection)
+        self.assertEqual(util.parse_dynatrace_response(descriptor, Endpoint.METRIC_DESCRIPTORS),
+                         descriptor)
 
-        # Centralized version
-        from_time = util.get_from_time(opt_dynatrace_collection_interval_minutes)
-        from_time_utc = util.get_from_time_utc(opt_dynatrace_collection_interval_minutes)
-        start_timestamp = util.calculate_utc_start_timestamp(opt_dynatrace_collection_interval_minutes)
-        deftault_time = util.default_time()
-        print(f'from_time: {from_time}')
-        print(f'from_time_utc: {from_time_utc}')
-        print(f'start_timestamp: {start_timestamp}')
-        print(f'deftault_time: {deftault_time}')
+    def test_timeseries_keeps_dimensions_resolution_and_nulls(self):
+        response = {
+            "resolution": "1m",
+            "result": [{"metricId": "cpu", "data": [
+                {"dimensionMap": {"host": "A"}, "timestamps": [1000, 61000], "values": [0, None]},
+                {"dimensionMap": {"host": "B"}, "timestamps": [1000], "values": [2.5]},
+            ]}],
+        }
+        parsed = util.parse_dynatrace_response(response, Endpoint.METRICS_QUERY)
+        self.assertEqual(list(metrics_util.flatten_and_zip_timeseries(parsed)), [
+            {"host": "A", "timestamp": 1000, "value": 0, "resolution": "1m"},
+            {"host": "A", "timestamp": 61000, "value": None, "resolution": "1m"},
+            {"host": "B", "timestamp": 1000, "value": 2.5, "resolution": "1m"},
+        ])
 
-    def test_metric_request(self):
-        path_from_package = Path('package/tests/pickle_requests')
-        pickle_path = Path('pickle_requests')
-        prefix = "response_https__fbk23429livedynatracecom_api_v2_"
-        file_name = "metrics_1687888114.pkl"
-
-
-        # Call to /api/v2/metrics
-        # Returns
-
-        metrics_request = pickle.load(open(Path(pickle_path, prefix + file_name), 'rb'))
-        metrics_response = pickle.load(open(Path(pickle_path, prefix + file_name), 'rb'))
-        metrics_response: MetricDescriptorCollection = pickle.load(open(Path(pickle_path, prefix + file_name), 'rb'))
-
-        # Metric descriptor returned from call to /api/v2/metrics/{metricKey}
-        metric_descriptor_request = pickle.load(open(Path(pickle_path, "response_https__fbk23429livedynatracecom_api_v2_metrics_builtinbillingddulogbyDescription_1687888114.pkl"), 'rb'))
-        metric_descriptor_response = pickle.load(open(Path(pickle_path, "response_https__fbk23429livedynatracecom_api_v2_metrics_builtinbillingddulogbyDescription_1687888114.pkl"), 'rb'))
-
-        metrics_query_request = pickle.load(open(Path(pickle_path, prefix + "metrics_query_1687888114.pkl"), 'rb'))
-        metrics_query_response = pickle.load(open(Path(pickle_path, prefix + "metrics_query_1687888114.pkl"), 'rb'))
-
-        # Parse metrics response
-        pprint(util.parse_dynatrace_response(metrics_response, 'metrics'))
-
-        metric_id = pickle.load(open(Path(pickle_path, "response_https__fbk23429livedynatracecom_api_v2_metrics_builtinbillingddulogbyDescription_1687888114.pkl"), 'rb'))
-        pprint(util.parse_dynatrace_response(metric_id, 'metric_descriptors'))
-
-        raw_metrics = pickle.load(open(Path(pickle_path, "response_https__fbk23429livedynatracecom_api_v2_metrics_query_1687888114.pkl"), 'rb'))
+    def test_build_event_data_with_and_without_unit(self):
+        point = {"host": "A", "timestamp": 1000, "value": None, "resolution": "1m"}
+        for unit in ({}, {"unit": "Percent"}):
+            with self.subTest(unit=unit):
+                event = metrics_util.build_event_data(
+                    point.copy(), {"metricId": "cpu", **unit}, "https://tenant.invalid", "cpu:avg"
+                )
+                self.assertEqual(event, {
+                    **point, **unit, "metric_name": "cpu", "metric_selector_used": "cpu:avg",
+                    "dynatraceTenant": "https://tenant.invalid",
+                })

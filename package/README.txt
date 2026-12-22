@@ -96,7 +96,7 @@ before production activation. See README.entity-details.md and
 entity-details-inputs.conf.example for upgrade, activation, acceptance and rollback.
 Upgrades preserve an explicitly configured mode; an unset mode remains legacy.
 The bundled Entity Details guides contain configuration, transport limits and
-safe SPL. The source checkout's docs/release-2.1.9.md records release qualification.
+safe SPL. See RELEASE_NOTES.md for the changes in 2.1.10.
 Rollback the exact stanza to legacy_serial after stopping/draining its active
 run; do not run old and new collection concurrently.
 

@@ -3,10 +3,6 @@ Upstream-Name: Splunk Add On For Dynatrace
 Upstream-Contact: Splunk Inc. <support@splunk.com>
 Source: https://github.com/splunk/splunk-add-on-for-dynatrace
 
-Files: deps/*
-Copyright: $YEAR $NAME <$CONTACT>
-License: LicenseRef-Splunk-1-2020
-
 Files: package/lookups/*
 Copyright: $YEAR $NAME <$CONTACT>
 License: LicenseRef-Splunk-1-2020
@@ -36,14 +32,6 @@ Copyright: $YEAR $NAME <$CONTACT>
 License: LicenseRef-Splunk-1-2020
 
 Files: .*
-Copyright: $YEAR $NAME <$CONTACT>
-License: LicenseRef-Splunk-1-2020
-
-Files: Dockerfile*
-Copyright: $YEAR $NAME <$CONTACT>
-License: LicenseRef-Splunk-1-2020
-
-Files: semtag
 Copyright: $YEAR $NAME <$CONTACT>
 License: LicenseRef-Splunk-1-2020
 

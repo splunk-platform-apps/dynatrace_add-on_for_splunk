@@ -1,47 +1,16 @@
+import json
 import os
 import sys
 import time
-import datetime
-import json
 import uuid
 
-bin_dir = os.path.basename(__file__)
-
-'''
-'''
-import import_declare_test
-
-import os
-import os.path as op
-import sys
-import time
-import datetime
-import json
-
-import traceback
-import requests
+import import_declare_test  # noqa: F401 - load the add-on's bundled libraries first
 from splunklib import modularinput as smi
-from solnlib import conf_manager
-from solnlib import log
-from solnlib.modular_input import checkpointer
 from splunktaucclib.modinput_wrapper import base_modinput as base_mi
-import requests
+
 import util
 
-# encoding = utf-8
-
-
-'''
-    IMPORTANT
-    Edit only the validate_input and collect_events functions.
-    Do not edit any other part in this file.
-    This file is generated only once when creating the modular input.
-'''
-'''
-# For advanced users, if you want to create single instance mod input, uncomment this method.
-def use_single_instance_mode():
-    return True
-'''
+bin_dir = os.path.basename(__file__)
 
 
 class ModInputdynatrace_timeseries_metrics(base_mi.BaseModInput):
@@ -85,42 +54,15 @@ class ModInputdynatrace_timeseries_metrics(base_mi.BaseModInput):
         return "Splunk_TA_Dynatrace"
 
     def validate_input(helper, definition):
-        """Implement your own validation logic to validate the input stanza configurations"""
-        # This example accesses the modular input variable
-        # dynatrace_tenant = definition.parameters.get('dynatrace_tenant', None)
-        # dynatrace_api_token = definition.parameters.get('dynatrace_api_token', None)
-        # dynatrace_collection_interval = definition.parameters.get('dynatrace_collection_interval', None)
         pass
 
     def collect_events(helper, ew):
-        ''' Updated for Splunk 8 '''
-        '''SSL Verification'''
-
-        # opt_ssl_certificate_verification = helper.get_arg('ssl_certificate_verification')
-        opt_ssl_certificate_verification = util.get_ssl_certificate_verification(helper)
-
-        '''
-        Force HTTPS
-        '''
-
-        dynatrace_account_input = helper.get_arg("dynatrace_account")
-        dynatrace_tenant_input = dynatrace_account_input["username"]
-
-        if dynatrace_tenant_input.find('https://') == 0:
-            opt_dynatrace_tenant = dynatrace_tenant_input
-        elif dynatrace_tenant_input.find('http://') == 0:
-            opt_dynatrace_tenant = dynatrace_tenant_input.replace('http://', 'https://')
-        else:
-            opt_dynatrace_tenant = 'https://' + dynatrace_tenant_input
-
-        '''
-        '''
-
-        opt_dynatrace_api_token = dynatrace_account_input["password"]
+        verify = util.get_ssl_certificate_verification(helper)
+        account = helper.get_arg("dynatrace_account")
+        opt_dynatrace_tenant = util.parse_url(account["username"])
+        headers = util.prepare_dynatrace_headers(account["password"])
         opt_dynatrace_collection_interval = helper.get_arg('dynatrace_collection_interval')
 
-        headers = {'Authorization': 'Api-Token {}'.format(opt_dynatrace_api_token),
-                   'version': 'Splunk TA 1.0.3'}
         api_url = opt_dynatrace_tenant + '/api/v1/timeseries'
         parameters = {'queryMode': 'total',
                       'relativeTime': opt_dynatrace_collection_interval,
@@ -179,29 +121,22 @@ class ModInputdynatrace_timeseries_metrics(base_mi.BaseModInput):
         '''
 
         def send_data(contains_aggregate=None):
-            response = helper.send_http_request(api_url, "GET", headers=headers, parameters=parameters, payload=None,
-                                                cookies=None, verify=opt_ssl_certificate_verification, cert=None,
-                                                timeout=None, use_proxy=True)
-            try:
-                response.raise_for_status()
-            except:
-                helper.log_error(response.text)
+            response = util.legacy_get(helper, api_url, headers, verify, parameters)
+            if response is None:
                 return
 
             data = response.json()
-            z = json.dumps(data)
-            x = json.loads(z)
 
             # Dict to store entity results.
-            entity_dict = x["result"]["entities"]
-            timeseriesId = x["result"]["timeseriesId"]
+            entity_dict = data["result"]["entities"]
+            timeseriesId = data["result"]["timeseriesId"]
             if not contains_aggregate:
-                aggregationType = x["result"]["aggregationType"]
-                unit = x["result"]["unit"]
+                aggregationType = data["result"]["aggregationType"]
+                unit = data["result"]["unit"]
 
             resultDict = {}
 
-            for entityKeyList, results in x["result"]["dataPoints"].items():
+            for entityKeyList, results in data["result"]["dataPoints"].items():
                 entities = entityKeyList.split(", ")
 
                 for entity in entities:
@@ -226,8 +161,6 @@ class ModInputdynatrace_timeseries_metrics(base_mi.BaseModInput):
                     event = helper.new_event(data=HECEvent, time=hecTime, host=None, index=None, source=None,
                                              sourcetype=None, done=True, unbroken=True)
                     ew.write_event(event)
-
-                    helper.log_debug(HECEvent)
 
             return True
 
@@ -258,7 +191,6 @@ class ModInputdynatrace_timeseries_metrics(base_mi.BaseModInput):
         for i in synthetic_metrics:
             parameters['timeseriesId'] = i
             if i == 'com.dynatrace.builtin:webcheck.availability':
-                # url = build_url(opt_dynatrace_tenant, params, i, opt_dynatrace_api_token)
                 del parameters['aggregationType']
                 send_data("no aggregate values")
             else:

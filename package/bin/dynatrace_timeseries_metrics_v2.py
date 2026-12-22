@@ -1,55 +1,19 @@
+import json
 import os
 import sys
-import time
 import uuid
-from datetime import datetime, timedelta
-import json
-from pathlib import Path
+from typing import Iterable
 
-bin_dir = os.path.basename(__file__)
-
-'''
-'''
-import import_declare_test
-
-import os
-import os.path as op
-import sys
-import json
-
-import traceback
+import import_declare_test  # noqa: F401 - load the add-on's bundled libraries first
 from splunklib import modularinput as smi
-from solnlib import conf_manager
-from solnlib import log
-from solnlib.modular_input import checkpointer
-from splunktaucclib.modinput_wrapper import base_modinput  as base_mi 
+from splunktaucclib.modinput_wrapper import base_modinput as base_mi
+
 import util
 from util import Endpoint
 from metrics_util import parse_metric_selectors_text_area
-from dynatrace_types_37 import *
-
-
+from dynatrace_types import MetricDescriptorCollection, Params
 
 bin_dir = os.path.basename(__file__)
-
-'''
-'''
-
-
-# encoding = utf-8
-
-
-'''
-    IMPORTANT
-    Edit only the validate_input and collect_events functions.
-    Do not edit any other part in this file.
-    This file is generated only once when creating the modular input.
-'''
-'''
-# For advanced users, if you want to create single instance mod input, uncomment this method.
-def use_single_instance_mode():
-    return True
-'''
 
 
 class ModInputdynatrace_timeseries_metrics_v2(base_mi.BaseModInput):
@@ -96,11 +60,6 @@ class ModInputdynatrace_timeseries_metrics_v2(base_mi.BaseModInput):
         return "Splunk_TA_Dynatrace"
 
     def validate_input(helper, definition):
-        """Implement your own validation logic to validate the input stanza configurations"""
-        # This example accesses the modular input variable
-        # dynatrace_tenant = definition.parameters.get('dynatrace_tenant', None)
-        # dynatrace_api_token = definition.parameters.get('dynatrace_api_token', None)
-        # dynatrace_collection_interval = definition.parameters.get('dynatrace_collection_interval', None)
         pass
 
     def collect_events(helper, ew):
@@ -115,14 +74,10 @@ class ModInputdynatrace_timeseries_metrics_v2(base_mi.BaseModInput):
         opt_dynatrace_collection_interval_minutes = int(helper.get_arg("dynatrace_collection_interval"))
 
         metric_selectors = parse_metric_selectors_text_area(helper.get_arg('dynatrace_metric_selectors_v2_textarea'))
-        opt_ssl_certificate_verification = True
-
-        helper.log_debug(f'verify_ssl: {opt_ssl_certificate_verification}')
-        helper.log_debug(f'dynatrace_tenant: {tenant}')
         helper.log_debug(f'dynatrace_collection_interval_minutes: {opt_dynatrace_collection_interval_minutes}')
-        helper.log_debug(f'metric_selectors: {metric_selectors}')
+        helper.log_debug(f'metric_selector_count: {len(metric_selectors)}')
 
-        metric_descriptor_list: List[MetricDescriptorCollection] = util.execute_session(Endpoint.METRICS, tenant, api_token, Params({}), metric_selectors, opt_helper=helper)
+        metric_descriptor_list: Iterable[MetricDescriptorCollection] = util.execute_session(Endpoint.METRICS, tenant, api_token, Params({}), metric_selectors, opt_helper=helper)
 
         metric_descriptor_mapping = {}
         for metric_descriptor in metric_descriptor_list:
@@ -161,7 +116,8 @@ class ModInputdynatrace_timeseries_metrics_v2(base_mi.BaseModInput):
                             'dimension_map': dimension_map
                         }
                         serialized = json.dumps(event_data)
-                        event = helper.new_event(data=serialized, time=timestamp, index=index)
+                        # Dynatrace uses milliseconds; Splunk event time is in seconds.
+                        event = helper.new_event(data=serialized, time=timestamp / 1000, index=index)
                         ew.write_event(event)
 
     def get_account_fields(self):

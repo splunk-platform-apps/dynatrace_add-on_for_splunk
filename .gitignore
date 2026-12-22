@@ -49,7 +49,6 @@ src
 *.lock
 *_event
 *_wait
-!deps/build
 !package/appserver/static/js/build
 *.log
 output/
@@ -68,12 +67,14 @@ temporary_credentials/indexes.conf
 temporary_credentials/inputs.conf
 temporary_credentials/passwords.conf
 .dccache
-.idea/misc.xml
+/.vscode/
+.pytest_cache/
+.coverage
+coverage.xml
+test-results/
 /.idea/
 /releases/
 *.pkl
-.idea/splunk-add-on-for-dynatrace.iml
-tests/test_util.py
 tests/local/inputs.conf
 tests/local/passwords.conf
 .vagrant

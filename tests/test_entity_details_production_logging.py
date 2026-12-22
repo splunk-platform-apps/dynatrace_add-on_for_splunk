@@ -260,7 +260,7 @@ class ProductionLoggingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             result = subprocess.run([sys.executable, "-B", "-c",
                 "import sys; import dynatrace_api_v2, util; "
-                "assert not any('profile' in name or name == 'benchmarks' for name in sys.modules)"],
+                "assert not any('profile' in name or 'benchmarks' in name.split('.') for name in sys.modules)"],
                 cwd=directory, env=environment, capture_output=True, text=True, timeout=20)
         self.assertEqual(0, result.returncode, result.stderr)
 
