@@ -1,15 +1,36 @@
-import json
 import os
 import sys
+import time
+import datetime
+import json
 import uuid
 
-import import_declare_test  # noqa: F401 - load the add-on's bundled libraries first
-from splunklib import modularinput as smi
-from splunktaucclib.modinput_wrapper import base_modinput as base_mi
-
-import util
-
 bin_dir = os.path.basename(__file__)
+
+'''
+'''
+import import_declare_test
+
+import os
+import os.path as op
+import sys
+import time
+import datetime
+import json
+
+import traceback
+import requests
+from splunklib import modularinput as smi
+from solnlib import conf_manager
+from solnlib import log
+from solnlib.modular_input import checkpointer
+from splunktaucclib.modinput_wrapper import base_modinput as base_mi
+import requests
+import util
+import math
+
+
+# encoding = utf-8
 
 
 class ModInputdynatrace_entity(base_mi.BaseModInput):
@@ -58,10 +79,32 @@ class ModInputdynatrace_entity(base_mi.BaseModInput):
         pass
 
     def collect_events(helper, ew):
-        verify = util.get_ssl_certificate_verification(helper)
-        account = helper.get_arg("dynatrace_account")
-        opt_dynatrace_tenant = util.parse_url(account["username"])
-        headers = util.prepare_dynatrace_headers(account["password"])
+
+        '''
+        Verify SSL Certificate
+        '''
+
+        # opt_ssl_certificate_verification = helper.get_arg('ssl_certificate_verification')
+        opt_ssl_certificate_verification = util.get_ssl_certificate_verification(helper)
+
+        '''
+        Force HTTPS
+        '''
+
+        dynatrace_account_input = helper.get_arg("dynatrace_account")
+        dynatrace_tenant_input = dynatrace_account_input["username"]
+
+        if dynatrace_tenant_input.find('https://') == 0:
+            opt_dynatrace_tenant = dynatrace_tenant_input
+        elif dynatrace_tenant_input.find('http://') == 0:
+            opt_dynatrace_tenant = dynatrace_tenant_input.replace('http://', 'https://')
+        else:
+            opt_dynatrace_tenant = 'https://' + dynatrace_tenant_input
+
+        '''
+        '''
+
+        opt_dynatrace_api_token = dynatrace_account_input["password"]
         opt_dynatrace_collection_interval = helper.get_arg('dynatrace_collection_interval')
         opt_dynatrace_entity_endpoints = helper.get_arg('entity_endpoints')
 
@@ -69,19 +112,28 @@ class ModInputdynatrace_entity(base_mi.BaseModInput):
         current_time = util.get_from_time_utc(minutes=0)  # Get current time in UTC in milliseconds
         offset_time = util.get_from_time_utc(minutes=minutes)  # Get time 'minutes' minutes ago in UTC in milliseconds
 
+        headers = {'Authorization': 'Api-Token {}'.format(opt_dynatrace_api_token),
+                   'version': 'Splunk TA 1.0.3'}
         api_url = opt_dynatrace_tenant + '/api/v1/entity/'
         parameters = {'startTimestamp': str(offset_time),
                       'endTimestamp': str(current_time)
                       }
 
         for endpoint in opt_dynatrace_entity_endpoints:
-            response = util.legacy_get(helper, api_url + endpoint, headers, verify, parameters)
-            if response is None:
+            response = helper.send_http_request(api_url + endpoint, "GET", headers=headers, parameters=parameters,
+                                                payload=None, cookies=None, verify=opt_ssl_certificate_verification, cert=None, timeout=None,
+                                                use_proxy=True)
+            try:
+                response.raise_for_status()
+            except:
+                helper.log_error(response.text)
                 return
 
             data = response.json()
+            z = json.dumps(data)
+            x = json.loads(z)
 
-            for entity in data:
+            for entity in x:
                 eventLastSeenTime = entity["lastSeenTimestamp"] / 1000
                 entity.update({"timestamp": eventLastSeenTime})
                 entity['endpoint'] = endpoint

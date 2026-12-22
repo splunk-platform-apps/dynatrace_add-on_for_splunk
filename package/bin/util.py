@@ -1,20 +1,24 @@
 import os
-from configparser import ConfigParser
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any, List, Optional, Tuple, Union
+import pickle
+from uuid import UUID
 import urllib3
 from pathlib import Path
+import shutil
+import filecmp
 import math
 import requests
 from enum import Enum
 from dataclasses import dataclass
+from urllib.parse import quote_plus
 from requests import Response, Request, PreparedRequest, Session
+import re
+import string
 import time
-from dynatrace_types import (
-    CollectionInterval, Entity, MetricData, MetricDescriptor, MetricDescriptorCollection,
-    Params, PathParam, Problem, ResponseSelector, StartTime, Tenant, URL, WrittenSinceParam,
-)
+from dynatrace_types_37 import *
 
+# from dynatrace_types import *
 import json
 import certifi
 from string import Formatter
@@ -27,26 +31,35 @@ from dynatrace_entity_telemetry import (
     REQUEST_DESCRIPTOR,
     REQUEST_DETAIL,
     normalize_entity_type,
-    format_message,
-    response_status,
     safe_api_error_message,
 )
 
+# urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+"""util.py: This module contains utility functions for the package. These functions are used by the package's scripts.
+
+    Functions:
+        get_dynatrace_tenant: Get the Dynatrace tenant from the input.
+        get_dynatrace_api_token: Get the Dynatrace API token from the input.
+        get_dynatrace_collection_interval: Get the Dynatrace collection interval from the input.
+        get_dynatrace_entity_cursor: Get the Dynatrace entity cursor from the input.
+        get_dynatrace_entity_end"""
+
 __author__ = "David Connett"
+__version__ = "2.1.6"
 __maintainer__ = "David Connett"
 __email__ = "dconnett@splunk.com"
 __status__ = "Development"
 __license__ = "Splunk General Terms"
 
+script_dir = os.path.dirname(os.path.abspath(__file__))
+package_dir = os.path.dirname(script_dir)
 
-def _app_version():
-    # UCC writes the selected build version to the packaged launcher stanza.
-    config = ConfigParser(interpolation=None)
-    config.read(Path(__file__).resolve().parents[1] / "default" / "app.conf", encoding="utf-8")
-    return config.get("launcher", "version", fallback="unknown")
-
-
-__version__ = _app_version()
+dynatrace_managed_uri_v2 = "https://{your-domain}/e/{your-environment-id}/api/v2"
+dynatrace_saas_uri_v2 = "https://{your-enviroment-id}.live.dynatrace.com/api/v2"
+dynatrace_environment_active_gate_v2 = (
+    "https://{your-domain}/e/{your-environment-id}/api/v2"
+)
 
 
 @dataclass
@@ -204,6 +217,68 @@ class Endpoint(Enum):
             return None
 
 
+def get_current_working_directory():
+    """Get the current working directory.
+
+    Returns:
+        str: Current working directory.
+    """
+    return os.getcwd()
+
+
+def get_dynatrace_managed_uri(domain, environment_id):
+    """Create a managed URI given the domain and environment ID.
+
+    Args:
+        domain (str): Dynatrace domain.
+        environment_id (str): Dynatrace environment ID.
+
+    Returns:
+        str: Managed URI.
+    """
+    return dynatrace_managed_uri_v2.format(
+        your_domain=domain, your_environment_id=environment_id
+    )
+
+
+def get_dynatrace_saas_uri(environment_id):
+    """Create a SaaS URI given the environment ID.
+
+    Args:
+        environment_id (str): Dynatrace environment ID.
+
+    Returns:
+        str: SaaS URI.
+    """
+    return dynatrace_saas_uri_v2.format(your_environment_id=environment_id)
+
+
+def get_dynatrace_environment_active_gate_uri(domain, environment_id):
+    """Create an environment active gate URI given the domain and environment ID.
+
+    Args:
+        domain (str): Dynatrace domain.
+        environment_id (str): Dynatrace environment ID.
+
+    Returns:
+        str: Environment active gate URI.
+    """
+    return dynatrace_environment_active_gate_v2.format(
+        your_domain=domain, your_environment_id=environment_id
+    )
+
+
+def endpoint_enum_lookup(url: str) -> Optional[EndpointInfo]:
+    """Match a URL to an EndpointInfo object."""
+    for endpoint in Endpoint:
+        endpoint_url_regex = re.escape(endpoint.value.url).replace(r"\{id\}", r"[^/]+")
+        # Ensure endpoint.url is at the end of url
+        endpoint_url_regex = r".*{}$".format(endpoint_url_regex)
+        if re.search(endpoint_url_regex, url):
+            return Optional[endpoint]
+    return None
+
+
 def parse_url(url):
     if not url.startswith("https://"):
         if url.startswith("http://"):
@@ -213,23 +288,87 @@ def parse_url(url):
     return url
 
 
+# Parse secrets.env file
+def parse_secrets_env():
+    """Parse the secrets.env file. Only used for testing, and running the scripts locally.
+
+    Returns:
+        dict: Dictionary of secrets from the secrets.env file.
+    """
+    # Create the secrets dictionary
+    secrets = {}
+    print("Current working dir:", get_current_working_directory())
+    # Check if the secrets.env file exists
+    # Get the path to the current script
+
+    # Construct a path relative to the script directory
+    secrets_file = os.path.join(package_dir, "secrets.env")
+    print("Secrets file:", secrets_file)
+    if os.path.exists(secrets_file):
+        with open(secrets_file) as f:
+            for line in f:
+                if not line.startswith("#"):
+                    (key, val) = line.split("=")
+                    secrets[key] = val.strip()
+    return secrets
+
+
+# Get dynatrace Problems from apiv2
+# https://www.dynatrace.com/support/help/dynatrace-api/environment-api/problems/problems-get/
+
+
 def default_time() -> WrittenSinceParam:
-    written_since = (datetime.now(timezone.utc) - timedelta(minutes=1)).timestamp()
-    return WrittenSinceParam({"written_since": str(written_since)})
+    written_since = (datetime.now() - timedelta(minutes=1)).timestamp()
+    last_hour: WrittenSinceParam = WrittenSinceParam(
+        {"written_since": f"{written_since}"}
+    )
+    return last_hour
 
 
 def get_from_time(minutes: CollectionInterval = 60) -> int:
-    """Return epoch milliseconds without applying the collector's local UTC offset."""
-    start = datetime.now(timezone.utc) - timedelta(minutes=minutes)
-    return math.floor(start.timestamp() * 1000)
+    """Calculate unix stamp n minutes ago. Return unix epoch time in milliseconds with no decimals"""
+    from_time_float = (datetime.now() - timedelta(minutes=minutes)).timestamp()
+
+    # Round to nearest millisecond
+    from_time: int = math.floor(from_time_float * 1000)
+
+    # Return the time
+    return from_time
 
 
-def calculate_utc_start_timestamp(minutes: int = 60) -> StartTime:
-    return StartTime(get_from_time(minutes))
+def calculate_utc_start_timestamp(minutes: Optional[int] = 60) -> StartTime:
+    """Calculate unix timestamp n minutes ago in UTC"""
+    now: datetime = datetime.utcnow()
+    time_range: timedelta = timedelta(minutes=minutes)
+    start_time: datetime = now - time_range
+    timestamp: StartTime = StartTime(math.floor(start_time.timestamp() * 1000))
+
+    return timestamp
 
 
-def get_from_time_utc(minutes: int = 60) -> int:
-    return calculate_utc_start_timestamp(minutes)
+def get_from_time_utc(minutes: Optional[int] = 60) -> int:
+    """Calculate unix stamp n minutes ago in UTC. Return unix epoch time in milliseconds with no decimals"""
+    from_time = calculate_utc_start_timestamp(minutes)
+
+    # Return the time
+    return from_time
+
+
+def default_time_utc_written_since() -> WrittenSinceParam:
+    """Return the current time in UTC minus 1 hour
+    in unix epoch time in milliseconds with no decimals with the key written_since.
+    This is for certain endpoints that require a time parameter in UTC"""
+    last_hour: StartTime = calculate_utc_start_timestamp(60)
+    written_since = WrittenSinceParam({"written_since": f"{last_hour}"})
+    return written_since
+
+
+def create_session(tenant, api_token, verify=True) -> requests.Session:
+    session = requests.Session()
+    session.verify = verify
+    session.headers = {"Authorization": f"Api-Token {api_token}"}
+    session.base_url = tenant
+    return session
 
 
 def find_format_key(value: str) -> Optional[str]:
@@ -253,6 +392,9 @@ def format_url_and_pop_path_params(
     endpoint: Endpoint, url: URL, params: Params
 ) -> Tuple[URL, Params]:
     """Format the URL and pop the URL Path parameter from the params dictionary."""
+    # print('format_url_and_pop_path_params: {}'.format(endpoint)
+    #         + ' url: {}'.format(url)
+    #         + ' params: {}'.format(params))
     if endpoint.url_path_param:
         endpoint_path_key = endpoint.url_path_param
         if endpoint_path_key in params:
@@ -262,6 +404,8 @@ def format_url_and_pop_path_params(
             new_params = Params(
                 {k: v for k, v in params.items() if k != endpoint_path_key}
             )
+            # print('format_url_and_pop_path_params: {}'.format(formatted_url)
+            #         + ' new_params: {}'.format(new_params))
             return formatted_url, new_params
     return url, params
 
@@ -330,27 +474,6 @@ def prepare_dynatrace_headers(api_token, extra_headers=None):
     return {**headers, **extra_headers} if extra_headers else headers
 
 
-def legacy_get(helper, url, headers, verify, parameters=None):
-    """Keep the UCC proxy/TLS settings and never log request or response content."""
-    try:
-        response = helper.send_http_request(
-            url, "GET", headers=headers, parameters=parameters, verify=verify, use_proxy=True
-        )
-        response.raise_for_status()
-        return response
-    except requests.RequestException as error:
-        message = format_message("dynatrace_api_error", (
-            ("correlation_id", helper.correlation_id),
-            ("http_status", response_status(error.response)),
-            ("exception_class", type(error).__name__),
-        ))
-        # A transport failure aborts this poll; HTTP errors affect just this request.
-        if not isinstance(error, requests.HTTPError):
-            raise requests.RequestException(message) from None
-        helper.log_error(message)
-        return None
-
-
 def prepare_dynatrace_params(base_url, endpoint: Endpoint, params, extra_params=None):
     """Prepare a Dynatrace request for the given endpoint and parameters.
     Params that are expected:
@@ -373,17 +496,56 @@ def prepare_dynatrace_params(base_url, endpoint: Endpoint, params, extra_params=
         # {'metricSelector': 'builtin:host.cpu.usage:merge(0):avg, metricselector2, etc...'}
         prepared_params["metricSelector"] = ",".join(extra_params)
         yield url, format_params(endpoint, prepared_params), endpoint
-    elif endpoint in (Endpoint.SYNTHETIC_MONITOR_HTTP_V2, Endpoint.SYNTHETIC_MONITOR_ENTITY_V2):
-        for result_type in endpoint.extra_params:
-            yield url + "/" + result_type, format_params(endpoint, prepared_params), endpoint
+    elif endpoint == Endpoint.SYNTHETIC_MONITOR_HTTP_V2 and endpoint.extra_params:
+        for extra_param in endpoint.extra_params:  # loop through ["SUCCESS", "FAILURE"]
+            result_url = url + "/" + extra_param  # Append the suffix
+            yield result_url, format_params(endpoint, params), endpoint
+    elif endpoint == Endpoint.SYNTHETIC_MONITOR_ENTITY_V2 and endpoint.extra_params:
+        for extra_param in endpoint.extra_params:  # loop through ["SUCCESS", "FAILURE"]
+            result_url = url + "/" + extra_param  # Append the suffix
+            yield result_url, format_params(endpoint, params), endpoint
     else:
-        yield url, format_params(endpoint, prepared_params), endpoint
+        yield url, format_params(endpoint, params), endpoint
 
 
 def prepare_dynatrace_request(session: Session, url: URL, params: Params):
     session.url = url
     session.params = params
     return session.prepare_request(Request("GET", url, params=params))
+
+
+def remove_sensitive_info_recursive(data, keys_to_remove):
+    if isinstance(data, dict):
+        data = {
+            key: remove_sensitive_info_recursive(value, keys_to_remove)
+            for key, value in data.items()
+            if key not in keys_to_remove
+        }
+    elif isinstance(data, list):
+        data = [remove_sensitive_info_recursive(item, keys_to_remove) for item in data]
+    return data
+
+
+def fetch_entity_properties(session, tenant, result, extra_params):
+    entity_properties = []
+    if result and result[0].get("type"):
+        prepared_params_list = prepare_dynatrace_params(
+            tenant,
+            Endpoint.ENTITY_TYPES,
+            {"entityType": result[0].get("type")},
+            extra_params,
+        )
+        for details in get_dynatrace_data(session, prepared_params_list):
+            entity_properties.append(details["properties"])
+    return entity_properties
+
+
+def prepare_entity_property_params(entity_properties):
+    flattened_properties = entity_properties[0]
+    url_entity_property_params = [
+        f'+properties.{prop["id"]}' for prop in flattened_properties
+    ]
+    return "fields=" + ",".join(url_entity_property_params)
 
 
 def execute_session(
@@ -798,6 +960,8 @@ def _get_dynatrace_data(
 
 
 def parse_dynatrace_response(response: json, endpoint: Endpoint):
+    resolution = None
+    unit = None
     selector = endpoint.selector
     # Check if the response has an entityId, if so, return early, this is for entities endpoint
     if endpoint == Endpoint.ENTITIES and isinstance(response, dict):
@@ -805,6 +969,8 @@ def parse_dynatrace_response(response: json, endpoint: Endpoint):
     # Check if monitorId is a top level key, return immediately if so this is for synthetic endpoint
     elif endpoint == Endpoint.SYNTHETIC_MONITOR_HTTP_V2 and isinstance(response, dict):
         return response
+    # elif endpoint == Endpoint.SYNTHETIC_MONITORS_HTTP_V2:
+    #     return SyntheticOnDemandExecution(**response)
     elif endpoint == Endpoint.METRIC_DESCRIPTORS and isinstance(response, dict):
         return MetricDescriptor(**response)
     elif endpoint == Endpoint.ENTITY and isinstance(response, dict):
@@ -816,8 +982,25 @@ def parse_dynatrace_response(response: json, endpoint: Endpoint):
     elif endpoint == Endpoint.METRICS and isinstance(response, dict):
         return MetricDescriptorCollection(**response)
 
-    parsed_response = response.get(selector)
-    return parsed_response if isinstance(parsed_response, list) else response
+    # This next line grabs a specific key from the response, if it doesn't exist, it returns the response
+    parsed_response = response.get(selector, response)
+
+    # Add resolution to parsed response if it exists: this is metric specific code
+    # parsed response is a list and resolution is a string
+    # Probably don't need this anymore
+    if (
+        endpoint == Endpoint.METRICS_QUERY
+        and isinstance(parsed_response, list)
+        and parsed_response
+    ):
+        parsed_response: MetricData = MetricData(**response)
+        return parsed_response
+
+    # Check if the parsed response is a list, if so, return early
+    if isinstance(parsed_response, list):
+        return parsed_response
+
+    return response
 
 
 def write_certificate_to_file(cert_file, certificate, helper=None):

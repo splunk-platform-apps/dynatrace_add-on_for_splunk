@@ -24,9 +24,9 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from tests.benchmarks import entity_details_performance as core  # noqa: E402
+from benchmarks import entity_details_performance as core  # noqa: E402
 
 
 def payload(path: str, query: dict[str, list[str]], count: int) -> dict:

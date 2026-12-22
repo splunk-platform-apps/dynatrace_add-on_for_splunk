@@ -25,9 +25,9 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from tests.benchmarks import entity_details_performance as core  # noqa: E402
+from benchmarks import entity_details_performance as core  # noqa: E402
 
 
 @dataclass(frozen=True)

@@ -1,12 +1,12 @@
 # Security disposition: app-maintained backports
 
-Updated 2026-12-22. This is an engineering evidence map, not a
+Updated 2026-10-23. This is an engineering evidence map, not a
 scanner suppression file, vendor-support claim, or approved VEX exemption.
 No finding is ignored in the raw audit. David Connett is the app maintainer;
 the earlier requirement to identify another owner was an erroneous release gate.
 Fresh candidate verification remains required; ownership does not replace tests.
 
-The runtime inventory contains 14 distributions. Three local-version packages
+The runtime inventory contains 14 distributions. Four local-version packages
 cannot be looked up on PyPI. Their skipped results are not PASS. A second audit
 uses the public upstream base versions for **all 14** packages, without dependency
 resolution or installation. The actual runtime graph is independently resolved
@@ -48,14 +48,14 @@ dependencies are absent and must not be introduced without a separate audit.
 - UCC's package Python range is `>=3.9,<3.14`; runtime framework logic is unchanged.
 - Static version/build metadata makes urllib3 reproducible without VCS tooling.
 - SDK 2.1.1 receives the omitted Apache license from its exact upstream release
-  commit. Its upstream Python files and version remain unchanged.
+  commit. Its only Python change is the transparent local-version declaration.
 
 Exact old/new edits, source/patch/license hashes and URLs are in `manifest.json`.
 All original wheel license files are retained and wheel RECORD hashes checked.
 The retained Requests and urllib3 Debian source-control signatures were verified
 against the published uploader fingerprint, including the exact patch-archive
 hashes. The retained signature identities are in `source-signatures.json`;
-the historical 2.1.9 qualification summary is in `docs/release-2.1.9.md` at repository root.
+the public qualification summary is in `docs/release-2.1.9.md` at repository root.
 That authenticates the source provenance, not the correctness of every patch or a
 vendor warranty for these derived packages. Preserve all license/NOTICE files
 and transparent modification records when rebuilding or redistributing.

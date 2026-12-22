@@ -42,7 +42,7 @@ Other input endpoints ignore it. The old laboratory environment variables and
 The diagnostic events contain aggregate numbers and bounded labels, not entity
 IDs, payloads, property names, request URLs, cursors or credentials. Treat these
 operational counts as customer data when sharing. **Do not enable global DEBUG**
-for this purpose: the per-input diagnostics are sufficient.
+for this purpose: unrelated input paths still have raw-record DEBUG logging.
 
 ## Searches
 

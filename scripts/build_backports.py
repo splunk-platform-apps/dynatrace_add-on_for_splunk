@@ -18,6 +18,7 @@ import sys
 import tarfile
 from urllib.parse import quote, urlsplit
 from urllib.request import urlopen
+import venv
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -308,10 +309,9 @@ def build(output: Path, manifest_path: Path = MANIFEST) -> None:
         download(item, output / "tool-wheels")
     tools_lock = output / "build-requirements.txt"
     tools_lock.write_text(requirements(tuple(manifest["build_wheels"])))
-    uv = os.environ.get("UV", "uv")
-    run([uv, "venv", "--python", sys.executable, str(output / "toolchain")], cwd=ROOT)
+    venv.EnvBuilder(with_pip=True).create(output / "toolchain")
     python = str(output / "toolchain/bin/python")
-    install = run([uv, "pip", "install", "--python", python, "--no-index", "--find-links", str(output / "tool-wheels"),
+    install = run([python, "-m", "pip", "install", "--no-index", "--find-links", str(output / "tool-wheels"),
                    "--require-hashes", "-r", str(tools_lock)], cwd=ROOT)
     (output / "logs/build-tools.txt").write_text(install)
     env = dict(os.environ, SOURCE_DATE_EPOCH=str(manifest["source_date_epoch"]),

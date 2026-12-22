@@ -143,7 +143,7 @@
     {
       "name": "splunk-sdk",
       "upstream_version": "2.1.1",
-      "version": "2.1.1",
+      "version": "2.1.1+dynatrace.1",
       "url": "https://files.pythonhosted.org/packages/16/c8/c54008fdb14c081fa4c60ed363b3dff9a2104ee77eb1717d717767486493/splunk-sdk-2.1.1.tar.gz",
       "sha256": "46300d52f09e0aed7e5962ce2ba08ef54421ffb3a538c6af6164dcbf9f075faa",
       "patches": [],
@@ -155,7 +155,13 @@
           "reason": "Restore the Apache 2.0 license omitted from the source distribution, from the exact upstream 2.1.1 release commit."
         }
       ],
-      "edits": []
+      "edits": [
+        {
+          "path": "splunklib/__init__.py",
+          "old": "__version__ = \".\".join(map(str, __version_info__))",
+          "new": "__version__ = \".\".join(map(str, __version_info__)) + \"+dynatrace.1\""
+        }
+      ]
     }
   ],
   "runtime_wheels": [

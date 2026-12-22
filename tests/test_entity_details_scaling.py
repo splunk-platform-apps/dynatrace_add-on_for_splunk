@@ -259,7 +259,7 @@ class CollectorTests(unittest.TestCase):
 
 class HistoricalContractTests(unittest.TestCase):
     def test_real_tag_request_preparation_retains_historical_url_params(self):
-        from tests.benchmarks.entity_details_performance import _load_util_from_ref
+        from benchmarks.entity_details_performance import _load_util_from_ref
         import requests
         root = Path(__file__).resolve().parents[1]
         for ref in ("v2.1.6", "v2.1.8"):

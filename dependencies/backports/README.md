@@ -19,20 +19,15 @@ not itself certify security, platform compatibility or Splunkbase acceptance.
 - `splunktaucclib==7.0.0+dynatrace.1`: reviewed packaging changes only. The urllib3
   bound becomes `==2.6.3+dynatrace.1`, Python is `>=3.9,<3.14`, and the isolated
   build uses poetry-core. No framework runtime logic is changed.
-
-## Upstream SDK
-
-The pinned PyPI source distribution for `splunk-sdk==2.1.1` has no published
-wheel. The build retains the SDK's upstream Python files and version. It includes
-the omitted Apache 2.0 license from the exact release commit when building the
-local wheel. The requirements hash identifies that wheel. The manifest separately
-pins the original PyPI archive and license. The other ten runtime packages
-use published portable wheels. Build tools stay outside the app.
+- `splunk-sdk==2.1.1+dynatrace.1`: packaging-only change restoring the Apache 2.0
+  license omitted from the upstream source distribution, from its exact release
+  commit. A local version labels the repackaging; SDK runtime logic is unchanged.
+  Ten other runtime distributions retain the held candidate's versions, using
+  only portable wheels. Build tools are separate and never shipped in the app.
 
 `manifest.json` pins source archives, patch members, exact packaging edits, and
 upstream wheel hashes. `package/lib/requirements.txt` pins all fourteen final wheel
-hashes, including three patched wheels and the locally built SDK. The builder
-checks both before staging
+hashes, including the four custom builds. The builder checks both before staging
 the app and rejects a changed rebuilt wheel. It retains
 the source/patch archives, applied patch files, distro copyright text, original
 licenses and logs. Modified versions must never be represented as unmodified
@@ -49,8 +44,8 @@ using `--python-version=3.9 --only-binary=:all:`. All wheels are pure Python, an
 the finished dependency graph is independently checked on actual Python 3.9.
 
 ```sh
-make package VERSION=2.1.10 BACKPORT_PYTHON=python3.12 \
-  BACKPORT_DIR=.build/release-2.1.10-r1 RELEASE_DIR=releases/2.1.10-rc1
+make package VERSION=2.1.9 BACKPORT_PYTHON=python3.12 \
+  BACKPORT_DIR=.build/release-2.1.9-r1 RELEASE_DIR=releases/2.1.9-rc1
 ```
 
 The build downloads only the pinned public artifacts, verifies SHA-256 before

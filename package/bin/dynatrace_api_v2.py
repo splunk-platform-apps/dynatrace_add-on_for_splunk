@@ -1,13 +1,31 @@
-import json
 import os
 import sys
 import time
+import datetime
+import json
 import uuid
 
-import import_declare_test  # noqa: F401 - load the add-on's bundled libraries first
-from splunklib import modularinput as smi
-from splunktaucclib.modinput_wrapper import base_modinput as base_mi
+bin_dir = os.path.basename(__file__)
 
+'''
+'''
+import import_declare_test
+
+import os
+import os.path as op
+import sys
+import time
+import datetime
+import json
+
+import traceback
+import requests
+from splunklib import modularinput as smi
+from solnlib import conf_manager
+from solnlib import log
+from solnlib.modular_input import checkpointer
+from splunktaucclib.modinput_wrapper import base_modinput as base_mi
+import requests
 import util
 from dynatrace_entity_selectors import (
     ENTITY_SELECTOR_FIELD,
@@ -18,9 +36,12 @@ from dynatrace_entity_plan import CONFIG_DEFAULTS, PREFIX, CollectionError, poli
 from dynatrace_entity_transport import HttpTransport, snapshot_transport
 from dynatrace_entity_collector import EntityCollector
 from dynatrace_entity_telemetry import EntityDetailsTelemetry, parse_schedule_seconds
-from dynatrace_types import APIToken, CollectionInterval, Tenant
+from pathlib import Path
+from dynatrace_types_37 import *
 
-bin_dir = os.path.basename(__file__)
+
+
+# encoding = utf-8
 
 
 def optional_input(helper, name):
@@ -177,6 +198,7 @@ class ModInputdynatrace_api_v2(base_mi.BaseModInput):
             endpoint: Endpoint = Endpoint.get_endpoint(endpoint_string)
 
         opt_dynatrace_collection_interval_minutes: CollectionInterval = CollectionInterval(int(helper.get_arg("dynatrace_collection_interval")))
+        # opt_ssl_certificate_verification = helper.get_arg('ssl_certificate_verification')
         opt_ssl_certificate_verification = util.get_ssl_certificate_verification(helper)
         index = helper.get_arg("index")
 
@@ -204,6 +226,7 @@ class ModInputdynatrace_api_v2(base_mi.BaseModInput):
             (Endpoint.SYNTHETIC_MONITORS_HTTP, Endpoint.SYNTHETIC_MONITOR_ENTITY_V2): "dynatrace:synthetic_monitor_entity_details"
         }
 
+        keys_to_remove = ['responseBody', 'peerCertificateDetails']
         sourcetype = sourcetype_mapping.get(endpoint, None)
         helper.log_debug('sourcetype: {}'.format(sourcetype))
 
@@ -226,11 +249,13 @@ class ModInputdynatrace_api_v2(base_mi.BaseModInput):
             opt_helper=helper,
         )
 
+        helper.log_debug('dynatrace_tenant: {}'.format(opt_dynatrace_tenant))
         helper.log_debug('dynatrace_collection_interval: {}'.format(opt_dynatrace_collection_interval_minutes))
 
         counter = 0
         if dynatrace_data:
             for record in dynatrace_data:
+                helper.log_debug('record: {}'.format(record))
                 serialized = json.dumps(record, sort_keys=True)
                 event = helper.new_event(data=serialized, host=None, index=index, source=None,
                                          sourcetype=sourcetype, done=True, unbroken=True)
