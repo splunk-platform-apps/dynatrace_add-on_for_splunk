@@ -1,4 +1,4 @@
-# dynatrace_add-on_for_splunk
+# Dynatrace Add-on for Splunk
 
 ## Getting Started
 
