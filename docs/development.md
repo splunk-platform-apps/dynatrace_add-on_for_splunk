@@ -50,13 +50,14 @@ changes the CA environment used for public downloads. To rebuild a symlinked
 development app in `output/`, use `make local-output BACKPORT_DIR=.build/local-2`
 only when you intend to replace that output.
 
-See [release qualification](release-2.1.9.md) for exact-archive tests and
+See [historical 2.1.9 qualification](release-2.1.9.md) for exact-archive tests and
 platform limits. Preserve the qualified archive; rebuilding the same version
 does not reproduce its qualification.
 
 ## CI and publication
 
-Pull requests run the candidate build, tests, AppInspect and repository checks.
+The candidate workflow runs for pull requests targeting `main` or `develop`.
+For legacy branch reviews, run the checks locally and attach the results to the PR.
 The workflow checks the manifest and UCC version against the first numbered
 changelog entry. On a version tag, the tag must match too (optional `v` prefix).
 A version check does not authorize publication.

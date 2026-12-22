@@ -1,6 +1,20 @@
-# Dynatrace Add-on for Splunk 2.1.9
+# Dynatrace Add-on for Splunk 2.1.10
 
-## Changes since 2.1.8
+## Changes since 2.1.9
+
+- Use UTC for collection windows. Send Metrics v2 event times to Splunk in
+  seconds while keeping the JSON timestamp in milliseconds.
+- Remove redundant query parameters and report the packaged version in requests.
+- Stop processing failed Problems v1 responses. Limit collector logging of
+  response bodies and event data.
+- Use the upstream Splunk SDK 2.1.1 code and version. Retain the license and
+  the three app-maintained builds of Requests, urllib3 and splunktaucclib.
+
+The app ID remains `Splunk_TA_Dynatrace`. This patch keeps the Classic inputs,
+their settings and sourcetypes, and Python 3.9 and 3.13 support. No account,
+checkpoint or input migration is required for upgrades from 2.1.9.
+
+## Changes introduced in 2.1.9
 
 - Optional bounded parallel Entity Details reads, worker-owned persistent
   connections and per-run descriptor caching reduce serial request overhead.
@@ -39,7 +53,7 @@ performance modes. Bulk counts alone do not certify full properties/relationship
 or window equivalence; validate payloads and full indexed JSON in your environment.
 Rate limits apply per input, not across a tenant. More complete/frequent collection
 can increase ingestion volume and license usage. Retain the previous archive and
-configuration for rollback. Linux qualification covers Splunk Enterprise 10.0.11
+configuration for rollback. The earlier 2.1.9 qualification covered Splunk Enterprise 10.0.11
 with Python 3.9 and 10.2.8 with Python 3.13. OpenSSL >=1.1.1 is required; this
 dependency build does not support Splunk 9.x. These tests do not guarantee
 events-per-hour capacity or qualification of other platform versions.

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.1.10] - 2026-12-22
+
 ### Fixed
 
 - Metrics API v2 now sends event time to Splunk in seconds, preserving
@@ -15,6 +17,8 @@
   in the query string when the URL path already contains them.
 
 ### Changed
+
+- Build the upstream Splunk SDK 2.1.1 without changing its Python code or version. Retain the Apache license in the package.
 
 - CI checks tags against the changelog and builds candidates without publishing them.
 - Simplified development setup and separated offline testing from Splunk runtime checks.

@@ -14,7 +14,7 @@ HTTPS connectivity to the tenant.
 
 ### Installation
 
-1. Verify the installable archive against the [release checksum](release-2.1.9.md).
+1. Verify the installable archive against the checksum for the exact release.
 2. Install the archive on the Splunk instance that runs the modular inputs,
    such as a heavy forwarder. In Splunk Web, select **Apps > Manage Apps >
    Install app from file**. Avoid running the same input on multiple collectors.
@@ -53,9 +53,9 @@ include tokens or raw credentials in issue reports.
 
 ## Versions supported
 
-2.1.9 targets Splunk Enterprise 10.0 and later with OpenSSL 1.1.1 or newer.
-The [qualification record](release-2.1.9.md) covers Linux 10.0.11 and 10.2.8,
-not every later release. This dependency build does not support Splunk 9.x.
+2.1.10 targets Splunk Enterprise 10.0 and later with OpenSSL 1.1.1 or newer
+and Python 3.9 or 3.13. Splunk 9.x is unsupported. The
+[2.1.9 qualification record](release-2.1.9.md) applies only to that archive.
 
 ## Contributing
 

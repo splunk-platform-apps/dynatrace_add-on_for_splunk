@@ -1,5 +1,5 @@
-# splunktaucclib 8.x pulls solnlib 8.x, which brings OpenTelemetry packages
-# that use Python syntax newer than older supported Splunk handler runtimes.
+# Pin solnlib 7 to avoid introducing the OpenTelemetry and gRPC stack.
+# Three local versions retain the HTTP security fixes on Python 3.9 and 3.13.
 # Built by make package from dependencies/backports/manifest.json, not PyPI alone.
 # All runtime wheels are portable; make verifies rebuilt local wheel hashes.
 certifi==2026.10.19 --hash=sha256:42d35340cc5b9ba78e818ddbff0c5b1c2b779de448a340fd1b989f5fa8670e1b
@@ -12,7 +12,7 @@ PySocks==1.7.1 --hash=sha256:2725bd0a9925919b9b51739eea5f9e2bae91e83288108a9ad33
 requests==2.32.5+dynatrace.1 --hash=sha256:460cbb46a05893cae73fe021d0dd252e080c582d724bcbcda11c80859742f49f
 solnlib==7.0.0 --hash=sha256:c7e4494dad2a37963fc0319a834f7fdd65c666b3bc811d3cde4f147915f6bf56
 sortedcontainers==2.4.0 --hash=sha256:a163dcaede0f1c021485e957a39245190e74249897e2ae4b2aa38595db237ee0
-splunk-sdk==2.1.1+dynatrace.1 --hash=sha256:604130d853a3128c4813aea700a449a19d0264e4e3ee426c1ed8779c0b07f0a8
+splunk-sdk==2.1.1 --hash=sha256:59100959360737c7baf65840561e58e28ce0156fc71f6dfc1ab2aaf11b11c1c5
 splunktaucclib==7.0.0+dynatrace.1 --hash=sha256:4274d53006833d803303c48d272a1f00507065a30b8746dfacd129a23bc3fee1
 typing_extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
 urllib3==2.6.3+dynatrace.1 --hash=sha256:3cded1b6f49599653726d356810ddca6508dd8382cdff17e63637920fda05428
