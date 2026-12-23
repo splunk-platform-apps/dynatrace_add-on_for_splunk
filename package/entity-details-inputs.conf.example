@@ -1,0 +1,22 @@
+# Optional hybrid collection profile; NOT automatically loaded.
+# Merge ONLY these six keys into the EXISTING Entity Details input stanza.
+# The stanza below is the previously supplied name; use the effective name if different.
+# Do not replace inputs.conf or create a second collector for the same population.
+# Preserve account, index, selected entity types, interval and collection lookback.
+# Stop/drain the current run before switching modes. See README.entity-details.md.
+# Bulk payload parity is not certified. Begin in QA; qualify before any production pilot.
+[dynatrace_api_v2://Dynatrace_API_v2_Entities_Details]
+dynatrace_entity_mode = bulk_ids
+dynatrace_entity_workers = 4
+dynatrace_entity_requests_per_second = 20
+dynatrace_entity_batch_size = 50
+dynatrace_entity_page_size = 50
+dynatrace_entity_bulk_types = HOST,PROCESS_GROUP_INSTANCE,PROCESS_GROUP,SERVICE,KUBERNETES_CLUSTER,KUBERNETES_NODE,CLOUD_APPLICATION_NAMESPACE,CLOUD_APPLICATION,CLOUD_APPLICATION_INSTANCE,CONTAINER_GROUP_INSTANCE
+
+# APPLICATION, SYNTHETIC_TEST and SYNTHETIC_TEST_STEP are intentionally absent
+# from the bulk allowlist, NOT removed from the existing entity selection.
+# They and any other selected/unlisted types continue using single-entity reads.
+# The rate limit is per input process, not global across hosts/stanzas.
+# Compatibility control: change only mode to parallel_single (same caps).
+# Full behavior rollback: change only mode to legacy_serial after stopping/draining.
+# Legacy mode does not use the new engine's rate, timeout or concurrency controls.

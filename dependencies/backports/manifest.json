@@ -1,0 +1,312 @@
+{
+  "schema_version": 1,
+  "status": "APP_MAINTAINED",
+  "runtime_python": ">=3.9,<3.14",
+  "source_date_epoch": 1792627200,
+  "maintenance_owner": "David Connett, Dynatrace add-on maintainer",
+  "sources": [
+    {
+      "name": "requests",
+      "upstream_version": "2.32.5",
+      "version": "2.32.5+dynatrace.1",
+      "url": "https://files.pythonhosted.org/packages/c9/74/b3ff8e6c8446842c3f5c837e9c3dfcfe2018ea6ecef224c710c85ef728f4/requests-2.32.5.tar.gz",
+      "sha256": "dbba0bac56e100853db0ea71b82b4dfd5fe2bf6d3754a8893c3af500cec7d7cf",
+      "patch_archive": {
+        "url": "https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/requests/2.32.5+dfsg-1ubuntu1.1/requests_2.32.5+dfsg-1ubuntu1.1.debian.tar.xz",
+        "sha256": "ea9dcdcabb9260a4f2574fa46e6d6297bffceb7f1b03d0e96b1d70635184a2bb",
+        "revision": "2.32.5+dfsg-1ubuntu1.1"
+      },
+      "patches": [
+        {
+          "member": "debian/patches/CVE-2026-25645.patch",
+          "sha256": "0f12172d599feb65c0337754dc21b4d8d334f00f1622bbea415a743fd5de34c5"
+        }
+      ],
+      "edits": [
+        {
+          "path": "src/requests/__version__.py",
+          "old": "__version__ = \"2.32.5\"",
+          "new": "__version__ = \"2.32.5+dynatrace.1\""
+        },
+        {
+          "path": "src/requests/__init__.py",
+          "old": "urllib3_version = urllib3_version.split(\".\")",
+          "new": "urllib3_version = urllib3_version.partition(\"+\")[0].split(\".\")"
+        },
+        {
+          "path": "setup.py",
+          "old": "\"urllib3>=1.21.1,<3\"",
+          "new": "\"urllib3==2.6.3+dynatrace.1\""
+        }
+      ]
+    },
+    {
+      "name": "urllib3",
+      "upstream_version": "2.6.3",
+      "version": "2.6.3+dynatrace.1",
+      "url": "https://files.pythonhosted.org/packages/c7/24/5f1b3bdffd70275f6661c76461e25f024d5a38a46f04aaca912426a2b1d3/urllib3-2.6.3.tar.gz",
+      "sha256": "1b62b6884944a57dbe321509ab94fd4d3b307075e0c2eae991ac71ee15ad38ed",
+      "patch_archive": {
+        "url": "https://launchpad.net/ubuntu/+archive/primary/+sourcefiles/python-urllib3/2.6.3-1ubuntu1.2/python-urllib3_2.6.3-1ubuntu1.2.debian.tar.xz",
+        "sha256": "5bbcc1aa9d8522fc0b537356c0d1c7e31f42436b11f429c2e6fdae17742d7ab3",
+        "revision": "2.6.3-1ubuntu1.2"
+      },
+      "patches": [
+        {
+          "member": "debian/patches/CVE-2026-44431.patch",
+          "sha256": "3d0375dc1122fa1427463435438535badc8f7150e06f95ab400d44860640b493"
+        },
+        {
+          "member": "debian/patches/CVE-2026-44432.patch",
+          "sha256": "c77a52dddab759498a82e8f5a421a9e5188594d2c3fbf2b5a64bbe6020b868ea"
+        },
+        {
+          "member": "debian/patches/CVE-2026-97687-1.patch",
+          "sha256": "099596f2b9a700aebafc36abb8d25c98c99ea62e2c4311eb932ef506dfe5239c"
+        },
+        {
+          "member": "debian/patches/CVE-2026-97687-2.patch",
+          "sha256": "a5294ad53f54666d75ab2dc3cc567dc5aed00e8c373bdb7af46ae526327dcd16"
+        },
+        {
+          "member": "debian/patches/CVE-2026-97688.patch",
+          "sha256": "f908eb896b5529d87ae6350339651736161a9cbc6a9458d2cf123f4ec4a36faa"
+        },
+        {
+          "member": "debian/patches/CVE-2026-97689.patch",
+          "sha256": "fd65822bac31c5a32b724b62875de716c07abf7af61f25195797da361be2a8e2"
+        }
+      ],
+      "edits": [
+        {
+          "path": "PKG-INFO",
+          "old": "Version: 2.6.3\n",
+          "new": "Version: 2.6.3+dynatrace.1\n"
+        },
+        {
+          "path": "pyproject.toml",
+          "old": "requires = [\"hatchling>=1.27.0,<2\", \"hatch-vcs>=0.4.0,<0.6.0\", \"setuptools-scm>=8,<10\"]",
+          "new": "requires = [\"hatchling==1.27.0\"]"
+        },
+        {
+          "path": "pyproject.toml",
+          "old": "[tool.hatch.version]\nsource = \"vcs\"\n[tool.hatch.version.raw-options]\nlocal_scheme = \"no-local-version\"\n[tool.hatch.build.hooks.vcs]\nversion-file = \"src/urllib3/_version.py\"",
+          "new": "[tool.hatch.version]\npath = \"src/urllib3/_version.py\""
+        },
+        {
+          "path": "src/urllib3/_version.py",
+          "old": "__version__ = version = '2.6.3'",
+          "new": "__version__ = '2.6.3+dynatrace.1'\nversion = __version__"
+        },
+        {
+          "path": "src/urllib3/_version.py",
+          "old": "__version_tuple__ = version_tuple = (2, 6, 3)",
+          "new": "__version_tuple__ = version_tuple = (2, 6, 3, 'dynatrace.1')"
+        }
+      ]
+    },
+    {
+      "name": "splunktaucclib",
+      "upstream_version": "8.2.0",
+      "version": "8.2.0+dynatrace.1",
+      "url": "https://files.pythonhosted.org/packages/a1/c5/7dbb204b45a8c5dbb999119fbe64ae643e9fa22be8f4f21f63dbc5345862/splunktaucclib-8.2.0.tar.gz",
+      "sha256": "6a4a2fa2aad3f4fcc35822259c066510233a27afa758c6561ebf15aa0d010155",
+      "patches": [],
+      "edits": [
+        {
+          "path": "pyproject.toml",
+          "old": "version = \"8.2.0\"",
+          "new": "version = \"8.2.0+dynatrace.1\""
+        },
+        {
+          "path": "pyproject.toml",
+          "old": "python = \">=3.7,<3.14\"",
+          "new": "python = \">=3.9,<3.14\""
+        },
+        {
+          "path": "pyproject.toml",
+          "old": "urllib3 = \"<2\"",
+          "new": "urllib3 = \"==2.6.3+dynatrace.1\""
+        },
+        {
+          "path": "pyproject.toml",
+          "old": "requires = [\"poetry>=1.0.0\"]\nbuild-backend = \"poetry.masonry.api\"",
+          "new": "requires = [\"poetry-core==2.2.1\"]\nbuild-backend = \"poetry.core.masonry.api\""
+        },
+        {
+          "path": "splunktaucclib/__init__.py",
+          "old": "__version__ = \"8.2.0\"",
+          "new": "__version__ = \"8.2.0+dynatrace.1\""
+        }
+      ]
+    },
+    {
+      "name": "splunk-sdk",
+      "upstream_version": "2.1.1",
+      "version": "2.1.1",
+      "url": "https://files.pythonhosted.org/packages/16/c8/c54008fdb14c081fa4c60ed363b3dff9a2104ee77eb1717d717767486493/splunk-sdk-2.1.1.tar.gz",
+      "sha256": "46300d52f09e0aed7e5962ce2ba08ef54421ffb3a538c6af6164dcbf9f075faa",
+      "patches": [],
+      "supplements": [
+        {
+          "filename": "LICENSE",
+          "url": "https://raw.githubusercontent.com/splunk/splunk-sdk-python/352ee1222d8ece18daeb4ddaebbcadf8ffef4a66/LICENSE",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "reason": "Restore the Apache 2.0 license omitted from the source distribution, from the exact upstream 2.1.1 release commit."
+        }
+      ],
+      "edits": []
+    }
+  ],
+  "runtime_wheels": [
+    {
+      "name": "certifi",
+      "version": "2026.10.19",
+      "filename": "certifi-2026.10.19-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/c4/51/29046e48f693c54e5b7412216d447a1d8362c9653148d98c02cdf65fa733/certifi-2026.10.19-py3-none-any.whl",
+      "sha256": "42d35340cc5b9ba78e818ddbff0c5b1c2b779de448a340fd1b989f5fa8670e1b"
+    },
+    {
+      "name": "charset-normalizer",
+      "version": "3.5.2",
+      "filename": "charset_normalizer-3.5.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/fc/ad/d07d7862a62ffa6d79d68074d14823243dd235a77c45262acbf6adeb28bf/charset_normalizer-3.5.2-py3-none-any.whl",
+      "sha256": "b6b751274acb69d77b3323d6b7dbaa3c7fdfc1eb829b7eb61d262f32e1af9685"
+    },
+    {
+      "name": "defusedxml",
+      "version": "0.7.1",
+      "filename": "defusedxml-0.7.1-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/07/6c/aa3f2f849e01cb6a001cd8554a88d4c77c5c1a31c95bdf1cf9301e6d9ef4/defusedxml-0.7.1-py2.py3-none-any.whl",
+      "sha256": "a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61"
+    },
+    {
+      "name": "deprecation",
+      "version": "2.1.0",
+      "filename": "deprecation-2.1.0-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/02/c3/253a89ee03fc9b9682f1541728eb66db7db22148cd94f89ab22528cd1e1b/deprecation-2.1.0-py2.py3-none-any.whl",
+      "sha256": "a10811591210e1fb0e768a8c25517cabeabcba6f0bf96564f8ff45189f90b14a"
+    },
+    {
+      "name": "idna",
+      "version": "3.20",
+      "filename": "idna-3.20-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl",
+      "sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c"
+    },
+    {
+      "name": "packaging",
+      "version": "26.3",
+      "filename": "packaging-26.3-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/63/34/ba1c580383c9eada3711951fef0795c80b829a078d72188184bcab9dd527/packaging-26.3-py3-none-any.whl",
+      "sha256": "d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c"
+    },
+    {
+      "name": "PySocks",
+      "version": "1.7.1",
+      "filename": "PySocks-1.7.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/8d/59/b4572118e098ac8e46e399a1dd0f2d85403ce8bbaad9ec79373ed6badaf9/PySocks-1.7.1-py3-none-any.whl",
+      "sha256": "2725bd0a9925919b9b51739eea5f9e2bae91e83288108a9ad338b2e3a4435ee5"
+    },
+    {
+      "name": "solnlib",
+      "version": "7.0.0",
+      "filename": "solnlib-7.0.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/c1/b9/5fb3c3f48f85fc3e9ef3da3569194241d94518185a8db9ae9fb490eed822/solnlib-7.0.0-py3-none-any.whl",
+      "sha256": "c7e4494dad2a37963fc0319a834f7fdd65c666b3bc811d3cde4f147915f6bf56"
+    },
+    {
+      "name": "sortedcontainers",
+      "version": "2.4.0",
+      "filename": "sortedcontainers-2.4.0-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/32/46/9cb0e58b2deb7f82b84065f37f3bffeb12413f947f9388e4cac22c4621ce/sortedcontainers-2.4.0-py2.py3-none-any.whl",
+      "sha256": "a163dcaede0f1c021485e957a39245190e74249897e2ae4b2aa38595db237ee0"
+    },
+    {
+      "name": "typing_extensions",
+      "version": "4.16.0",
+      "filename": "typing_extensions-4.16.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+      "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+    }
+  ],
+  "build_wheels": [
+    {
+      "name": "build",
+      "version": "1.3.0",
+      "filename": "build-1.3.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/cb/8c/2b30c12155ad8de0cf641d76a8b396a16d2c36bc6d50b621a62b7c4567c1/build-1.3.0-py3-none-any.whl",
+      "sha256": "7145f0b5061ba90a1500d60bd1b13ca0a8a4cebdd0cc16ed8adf1c0e739f43b4"
+    },
+    {
+      "name": "setuptools",
+      "version": "84.2.1",
+      "filename": "setuptools-84.2.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl",
+      "sha256": "ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2"
+    },
+    {
+      "name": "wheel",
+      "version": "0.48.0",
+      "filename": "wheel-0.48.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/2e/29/69cfbb602cd91690c55d38ba9fe53e6a7e76a6fa647bf38f19c138d25449/wheel-0.48.0-py3-none-any.whl",
+      "sha256": "3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab"
+    },
+    {
+      "name": "hatchling",
+      "version": "1.27.0",
+      "filename": "hatchling-1.27.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/08/e7/ae38d7a6dfba0533684e0b2136817d667588ae3ec984c1a4e5df5eb88482/hatchling-1.27.0-py3-none-any.whl",
+      "sha256": "d3a2f3567c4f926ea39849cdf924c7e99e6686c9c8e288ae1037c8fa2a5d937b"
+    },
+    {
+      "name": "poetry-core",
+      "version": "2.2.1",
+      "filename": "poetry_core-2.2.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/c7/d8/bb2f602f5e012e177e1c8560125f9770945d36622595990cf1cb794477c2/poetry_core-2.2.1-py3-none-any.whl",
+      "sha256": "bdfce710edc10bfcf9ab35041605c480829be4ab23f5bc01202cfe5db8f125ab"
+    },
+    {
+      "name": "packaging",
+      "version": "26.3",
+      "filename": "packaging-26.3-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/63/34/ba1c580383c9eada3711951fef0795c80b829a078d72188184bcab9dd527/packaging-26.3-py3-none-any.whl",
+      "sha256": "d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c"
+    },
+    {
+      "name": "pyproject-hooks",
+      "version": "1.3.3",
+      "filename": "pyproject_hooks-1.3.3-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/85/11/044d1ae1b4ec0d7af88ee5bc91e081be1022533032b906a7bdabdbb60977/pyproject_hooks-1.3.3-py3-none-any.whl",
+      "sha256": "5fc53fdac9f7bd63fbcdc868fb5f90b4784d78a53a3d3388cd738b807441a20b"
+    },
+    {
+      "name": "pathspec",
+      "version": "1.1.1",
+      "filename": "pathspec-1.1.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/f1/d9/7fb5aa316bc299258e68c73ba3bddbc499654a07f151cba08f6153988714/pathspec-1.1.1-py3-none-any.whl",
+      "sha256": "a00ce642f577bf7f473932318056212bc4f8bfdf53128c78bbd5af0b9b20b189"
+    },
+    {
+      "name": "pluggy",
+      "version": "1.7.0",
+      "filename": "pluggy-1.7.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/40/9e/2b38731e0fc536806f16490e1a12d7f0dc2a1235aa8cc07bcc75416a7daa/pluggy-1.7.0-py3-none-any.whl",
+      "sha256": "7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec"
+    },
+    {
+      "name": "trove-classifiers",
+      "version": "2026.9.21.13",
+      "filename": "trove_classifiers-2026.9.21.13-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/30/81/0da8afb52a71d0a4f2bd3152357b1a441e393b286374802b9d3addab4ab5/trove_classifiers-2026.9.21.13-py3-none-any.whl",
+      "sha256": "8b1ff4f9c191b1040b71c37f1e445ab99732911e3cd91de52838453a854d7a17"
+    },
+    {
+      "name": "pip",
+      "version": "26.2.2",
+      "filename": "pip-26.2.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/3f/06/3e4420302363fbb71be3c7f35ce042f54bfca330e3e66b3a2e3c4cca579f/pip-26.2.2-py3-none-any.whl",
+      "sha256": "fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70"
+    }
+  ]
+}

@@ -81,3 +81,6 @@ dist/
 # Pre-commit
 .ruff-cache
 .python-version
+
+# Local dependency-backport build evidence
+.build/
