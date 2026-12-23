@@ -1,0 +1,8 @@
+{
+  "description": "Invented example volumes, not customer measurements.",
+  "horizon_seconds": 86400,
+  "profiles": [
+    {"label": "qa", "interval_seconds": 300, "events": 2880000, "active_replicas": 1},
+    {"label": "production", "interval_seconds": 900, "events": 2880000, "active_replicas": 1}
+  ]
+}
