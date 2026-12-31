@@ -1,4 +1,4 @@
-.PHONY:  setup-venv setup-test test unit-test modinput-test clean-build build package run help \
+.PHONY:  backports check-backports setup-venv setup-test test unit-test modinput-test clean-build build package run help \
 	docs setup-docs docs-fetch docs-sync docs-build docs-clean docs-refresh
 
 PYTHON_PATH ?= python3.13
@@ -188,3 +188,15 @@ modinput-test: $(if $(wildcard tests/modinput_functional/.),setup-test) ## Run m
 	else \
 		echo "Skipping: tests/modinput_functional directory not found"; \
 	fi
+
+# ── Dependency backports (Python 3.9 line only) ─────────────────
+
+# Wheel builds need Python 3.12+ for safe archive extraction; uv provides it.
+BACKPORT_PYTHON ?= uv run --no-project --python 3.12 python
+BACKPORT_DIR ?= .build/backports-$$(date +%Y%m%d%H%M%S)
+
+backports: ## Rebuild the patched wheels into dependencies/wheels and update their pins
+	$(BACKPORT_PYTHON) scripts/build_backports.py --output "$(BACKPORT_DIR)" --update
+
+check-backports: ## Verify committed wheels and pins against the manifest (offline)
+	$(BACKPORT_PYTHON) scripts/build_backports.py --check
