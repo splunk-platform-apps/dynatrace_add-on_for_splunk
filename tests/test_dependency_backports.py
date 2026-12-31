@@ -34,7 +34,7 @@ from scripts.validate_backport_runtime import validate_python_declarations
 class BackportBuildTests(unittest.TestCase):
     def test_all_entry_points_declare_the_qualified_dual_runtimes(self):
         root = Path(__file__).resolve().parents[1]
-        self.assertEqual(15, len(validate_python_declarations(root / "package")))
+        self.assertEqual(17, len(validate_python_declarations(root / "package")))
         # inputs.conf and restmap.conf declare python.required. UCC's
         # supportedPythonVersion would also write it into inputs.conf.spec,
         # which Splunk 10.0.x rejects with a WARN for every input.

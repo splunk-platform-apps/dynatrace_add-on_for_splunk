@@ -1,3 +1,12 @@
+# Dynatrace Add-on for Splunk 2.2.0
+
+## Changes since 2.1.10
+
+- New Dynatrace Grail Metrics input for environments on the latest Dynatrace
+  platform. It writes the Classic Timeseries metric set as `dynatrace:metrics` events
+  and translated Metrics v2 selectors as `dynatrace:metrics_v2` events. See the Grail
+  metrics section of the documentation for the metric mapping and its gaps.
+
 # Dynatrace Add-on for Splunk 2.1.10
 
 ## Changes since 2.1.9

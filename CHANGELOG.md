@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-26
+
+### Added
+
+- Dynatrace Grail Metrics input (`dynatrace_grail_metrics`) for SaaS environments
+  without the Timeseries v1 and Metrics v2 APIs. It collects the Grail equivalents of
+  the Classic Timeseries metric set as `dynatrace:metrics` events with the same fields,
+  and translates Metrics API v2 selectors to DQL as `dynatrace:metrics_v2` events.
+  Apdex has no Grail equivalent and is not collected.
+
 ## [2.1.10] - 2026-12-22
 
 ### Fixed

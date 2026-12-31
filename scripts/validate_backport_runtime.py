@@ -47,9 +47,12 @@ INPUTS = (
     "dynatrace_timeseries_metrics",
     "dynatrace_api_v2",
     "dynatrace_timeseries_metrics_v2",
+    "dynatrace_grail_metrics",
 )
 RUNTIME_MODULES = (
     "dynatrace_api_v2",
+    "grail_client",
+    "grail_metrics",
     "util",
     "metrics_util",
     "dynatrace_types",
@@ -119,7 +122,7 @@ def validate_python_declarations(app: Path) -> dict[str, tuple[str, ...]]:
                 section for section in config.sections() if section.startswith("admin_external:")
             )
         )
-        if len(sections) != (6 if filename == "inputs.conf" else 9):
+        if len(sections) != (7 if filename == "inputs.conf" else 10):
             raise ValueError("Unexpected Python entry-point inventory: " + filename)
         for section in sections:
             versions = tuple(
@@ -153,8 +156,8 @@ def smoke(app):
                     name = Path(restmap[section]["handlerfile"]).stem
                     importlib.import_module(name)
                     result["rest_handler_imports"].append(name)
-    assert len(result["input_schemes"]) == 6
-    assert len(result["rest_handler_imports"]) == 9
+    assert len(result["input_schemes"]) == 7
+    assert len(result["rest_handler_imports"]) == 10
     print(json.dumps(result), flush=True)
 
 

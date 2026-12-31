@@ -2,7 +2,7 @@
     "meta": {
         "name": "Splunk_TA_Dynatrace",
         "displayName": "Dynatrace Add-on for Splunk",
-        "version": "2.1.10",
+        "version": "2.2.0",
         "restRoot": "Splunk_TA_Dynatrace",
         "schemaVersion": "0.0.10"
     },
@@ -277,6 +277,14 @@
                     {
                         "field": "aggregation_type",
                         "label": "Aggregation Type"
+                    },
+                    {
+                        "field": "dynatrace_grail_classic_set",
+                        "label": "Classic Timeseries Metric Set"
+                    },
+                    {
+                        "field": "dynatrace_grail_metric_selectors",
+                        "label": "Metric Selectors"
                     }
                 ],
                 "actions": [
@@ -1279,6 +1287,129 @@
                                 "rowsMin": 0,
                                 "rowsMax": 10000
                             }
+                        }
+                    ]
+                },
+                {
+                    "name": "dynatrace_grail_metrics",
+                    "title": "Dynatrace Grail Metrics",
+                    "entity": [
+                        {
+                            "field": "name",
+                            "label": "Name",
+                            "type": "text",
+                            "help": "Enter a unique name for the data input",
+                            "required": true,
+                            "validators": [
+                                {
+                                    "type": "regex",
+                                    "pattern": "^[a-zA-Z]\\w*$",
+                                    "errorMsg": "Input Name must start with a letter and followed by alphabetic letters, digits or underscores."
+                                },
+                                {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100,
+                                    "errorMsg": "Length of input name should be between 1 and 100"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "interval",
+                            "field": "interval",
+                            "label": "Interval",
+                            "help": "Time interval of input in seconds.",
+                            "required": true
+                        },
+                        {
+                            "field": "index",
+                            "label": "Index",
+                            "type": "singleSelect",
+                            "defaultValue": "default",
+                            "options": {
+                                "endpointUrl": "data/indexes",
+                                "createSearchChoice": true,
+                                "denyList": "^_.*$"
+                            },
+                            "required": true,
+                            "validators": [
+                                {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 80,
+                                    "errorMsg": "Length of index name should be between 1 and 80."
+                                }
+                            ]
+                        },
+                        {
+                            "field": "dynatrace_account",
+                            "label": "Dynatrace Account",
+                            "help": "Account whose tenant is the platform URL (https://<environment-id>.apps.dynatrace.com) and whose token is a platform token with the storage:buckets:read, storage:metrics:read and storage:entities:read scopes.",
+                            "required": true,
+                            "type": "singleSelect",
+                            "options": {
+                                "referenceName": "account"
+                            }
+                        },
+                        {
+                            "field": "dynatrace_collection_interval",
+                            "label": "Dynatrace Collection Interval",
+                            "help": "Length of each collection window. The Classic metric set writes one value per entity per window, like the Timeseries v1 input.",
+                            "required": true,
+                            "type": "singleSelect",
+                            "defaultValue": "5mins",
+                            "options": {
+                                "disableSearch": true,
+                                "autoCompleteFields": [
+                                    {
+                                        "value": "min",
+                                        "label": "1 Minute"
+                                    },
+                                    {
+                                        "value": "5mins",
+                                        "label": "5  Minutes"
+                                    },
+                                    {
+                                        "value": "10mins",
+                                        "label": "10  Minutes"
+                                    },
+                                    {
+                                        "value": "15mins",
+                                        "label": "15  Minutes"
+                                    },
+                                    {
+                                        "value": "30mins",
+                                        "label": "30  Minutes"
+                                    },
+                                    {
+                                        "value": "hour",
+                                        "label": "1 Hour"
+                                    },
+                                    {
+                                        "value": "2hours",
+                                        "label": "2 Hours"
+                                    }
+                                ]
+                            }
+                        },
+                        {
+                            "field": "dynatrace_grail_classic_set",
+                            "label": "Classic Timeseries Metric Set",
+                            "type": "checkbox",
+                            "defaultValue": true,
+                            "required": false,
+                            "help": "Collect the Grail equivalents of the metrics of the Dynatrace Timeseries Metrics input as dynatrace:metrics events."
+                        },
+                        {
+                            "field": "dynatrace_grail_metric_selectors",
+                            "label": "Metric Selectors",
+                            "type": "textarea",
+                            "required": false,
+                            "options": {
+                                "rowsMin": 0,
+                                "rowsMax": 10000
+                            },
+                            "help": "Optional. One Metrics API v2 selector (builtin:...) or Grail metric key (dt....) per line, written as dynatrace:metrics_v2 events. Example: builtin:host.cpu.usage:max:splitBy(\"dt.entity.host\")"
                         }
                     ]
                 }

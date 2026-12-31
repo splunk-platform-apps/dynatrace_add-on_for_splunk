@@ -35,7 +35,7 @@ class PublicReleaseMetadataTests(unittest.TestCase):
         config = json.loads((root / "globalConfig.json").read_text())
         app = configparser.ConfigParser(interpolation=None)
         app.read(root / "package/default/app.conf")
-        version = "2.1.10"
+        version = "2.2.0"
         self.assertEqual(manifest["info"]["id"]["version"], version)
         self.assertEqual(config["meta"]["version"], version)
         self.assertEqual(app["launcher"]["version"], version)
